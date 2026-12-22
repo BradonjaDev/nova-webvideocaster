@@ -12,7 +12,7 @@ Version 0.1.0, 22.12.2026
 | Emulator | **Nicht getestet** (die Build-Umgebung unterstützt keinen) |
 | Echtes Android-Gerät | **Nicht getestet** |
 | Echtes Google TV | **Nicht getestet** |
-| GitHub Actions | Eingerichtet, noch nie gelaufen |
+| GitHub Actions | Erster Lauf erfolgreich: Tests, Lint und APK |
 
 Die App ist damit ein Testkandidat, kein fertiges Produkt.
 
