@@ -148,7 +148,10 @@ fun HomeScreen(contentPadding: PaddingValues) {
         object : HomeActions {
             override fun openCast() { nav.devicePickerOpen = true }
             override fun openSettings() { nav.settingsOpen = true }
-            override fun openSearch() { container.browser.goHome(); nav.tab = MainTab.BROWSER }
+            override fun openSearch() {
+                if (container.browser.activeTab?.isStartPage != true) container.browser.newTab()
+                nav.tab = MainTab.BROWSER
+            }
             override fun openSite(url: String) = nav.openInBrowser(container, url)
             override fun resume(id: Long) { scope.launch { container.watchHistory.byId(id)?.let { container.playback.resume(it.toMedia()) } } }
             override fun openPage(id: Long) { scope.launch { container.watchHistory.byId(id)?.pageUrl?.let { nav.openInBrowser(container, it) } } }
@@ -241,7 +244,7 @@ fun HomeContent(state: HomeUiState, actions: HomeActions, contentPadding: Paddin
             item(key = "pl") {
                 LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     items(state.playlists, key = { it.id }) { p ->
-                        Column(Modifier.width(132.dp).clip(Radius.md).clickable(role = Role.Button) { actions.openPlaylist(p.id) }) {
+                        Column(Modifier.width(132.dp).clickable(role = Role.Button) { actions.openPlaylist(p.id) }) {
                             Artwork(p.artworkUrl, p.name, Modifier.fillMaxWidth().aspectRatio(1f), shape = Radius.md)
                             Spacer(Modifier.height(Space.xs))
                             Text(p.name, style = Nova.type.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -289,15 +292,15 @@ private fun ContinueCard(item: ContinueItem, actions: HomeActions) {
     val c = Nova.colors
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.width(248.dp).clip(Radius.lg).background(c.surface).clickable(role = Role.Button, onClickLabel = "Weiterschauen") { actions.resume(item.id) }) {
-        Artwork(item.artworkUrl, item.title, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = Radius.lg) {
+        Artwork(item.artworkUrl, item.title, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = Radius.lg, showInitial = false) {
             Box(Modifier.align(Alignment.Center).size(Size.touch).clip(Radius.pill).background(c.scrim), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = c.text, modifier = Modifier.size(28.dp))
+                Icon(Icons.Rounded.PlayArrow, null, tint = c.onScrim, modifier = Modifier.size(28.dp))
             }
             item.remaining?.let {
-                Text(it, style = Nova.type.caption, color = c.text, modifier = Modifier.align(Alignment.BottomEnd).padding(Space.xs).clip(Radius.sm).background(c.scrim).padding(horizontal = 6.dp, vertical = 2.dp))
+                Text(it, style = Nova.type.caption, color = c.onScrim, modifier = Modifier.align(Alignment.BottomEnd).padding(Space.xs).clip(Radius.sm).background(c.scrim).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
-        item.progress?.let { ThinProgress(it, Modifier.padding(horizontal = Space.sm)) } ?: Spacer(Modifier.height(3.dp))
+        item.progress?.let { ThinProgress(it, Modifier.padding(start = Space.sm, end = Space.sm, top = Space.xs)) } ?: Spacer(Modifier.height(Space.sm - 1.dp))
         Row(Modifier.padding(start = Space.sm, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, style = Nova.type.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

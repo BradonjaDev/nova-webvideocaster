@@ -27,9 +27,19 @@ class StreamCompatibilityAnalyzerTest {
         val a = analyzer { hls(cors = true) }.analyze("https://cdn.x/m.m3u8", StreamType.HLS, page)
         assertEquals(CompatVerdict.DIRECT, a.verdict); assertEquals("720p", a.qualityLabel)
         assertEquals(listOf("https://cdn.x/v/720.m3u8"), a.variantUrls); assertTrue(a.issues.isEmpty())
-        assertEquals(1, calls.size)
+        // The master and one rendition, both asked the way the receiver would ask.
+        assertEquals(2, calls.size)
         assertEquals(StreamCompatibilityAnalyzer.RECEIVER_ORIGIN, calls[0]["Origin"])
         assertFalse(calls[0].containsKey("Referer"))
+    }
+
+    @Test fun `live state and segment format of a master come from its rendition`() = runTest {
+        fun analyzerFor(rendition: String) = StreamCompatibilityAnalyzer { url, _, _ -> hls(cors = true, body = if (url.endsWith("/m.m3u8")) masterBody else rendition) }
+        val live = analyzerFor("#EXTM3U\n#EXTINF:4,\na.ts\n").analyze("https://cdn.x/m.m3u8", StreamType.HLS)
+        assertEquals(true, live.isLive); assertNull(live.durationMs); assertEquals(HlsSegmentFormat.TS, live.hlsSegmentFormat)
+        val vod = analyzerFor("#EXTM3U\n#EXT-X-MAP:URI=\"i.mp4\"\n#EXTINF:4,\na.m4s\n#EXT-X-ENDLIST\n").analyze("https://cdn.x/m.m3u8", StreamType.HLS)
+        assertEquals(false, vod.isLive); assertEquals(4000L, vod.durationMs); assertEquals(HlsSegmentFormat.FMP4, vod.hlsSegmentFormat)
+        assertEquals("720p", vod.qualityLabel)
     }
 
     @Test fun `hls without cors needs the phone relay`() = runTest {

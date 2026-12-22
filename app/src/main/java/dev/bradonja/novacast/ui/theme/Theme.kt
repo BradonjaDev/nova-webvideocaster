@@ -47,6 +47,8 @@ data class NovaColors(
     val scrim: Color,
     val isDark: Boolean,
 ) {
+    /** Text and icons on [scrim]; the scrim is dark in both themes. */
+    val onScrim: Color get() = Color(0xFFF3F3F8)
     val accentGradient: Brush get() = Brush.linearGradient(listOf(accent, accentStrong))
     val artworkGradient: Brush get() = Brush.linearGradient(listOf(accentContainer, surfaceHigh))
 }
@@ -70,7 +72,7 @@ val LightNovaColors = NovaColors(
     accentContainer = Color(0xFFE6E1FF), onAccentContainer = Color(0xFF241A6B),
     ice = Color(0xFF0B6E99), onIce = Color(0xFFFFFFFF),
     danger = Color(0xFFB3261E), success = Color(0xFF136C45), warning = Color(0xFF8A5A00),
-    scrim = Color(0x99101018), isDark = false,
+    scrim = Color(0xB3101018), isDark = false,
 )
 
 /** 4-pt spacing scale. */

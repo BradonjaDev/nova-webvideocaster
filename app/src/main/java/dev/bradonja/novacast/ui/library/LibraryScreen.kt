@@ -59,6 +59,7 @@ import dev.bradonja.novacast.core.CastableMedia
 import dev.bradonja.novacast.core.StreamType
 import dev.bradonja.novacast.core.TimeFormat
 import dev.bradonja.novacast.core.UrlUtils
+import dev.bradonja.novacast.core.readAtMost
 import dev.bradonja.novacast.data.M3uImportResult
 import dev.bradonja.novacast.data.db.BookmarkEntity
 import dev.bradonja.novacast.data.db.BookmarkFolderEntity
@@ -136,7 +137,7 @@ private fun PlaylistsTab(showMessage: (String) -> Unit) {
         scope.launch {
             val (name, text) = withContext(Dispatchers.IO) {
                 val display = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-                display?.substringBeforeLast('.') to runCatching { context.contentResolver.openInputStream(uri)?.use { it.readNBytes(4 * 1024 * 1024).toString(Charsets.UTF_8) } }.getOrNull()
+                display?.substringBeforeLast('.') to runCatching { context.contentResolver.openInputStream(uri)?.use { it.readAtMost(4 * 1024 * 1024).toString(Charsets.UTF_8) } }.getOrNull()
             }
             when (val result = text?.let { container.playlists.importM3u(it, name ?: "Importierte Playlist") }) {
                 is M3uImportResult.Imported -> {

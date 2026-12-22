@@ -4,13 +4,13 @@ package dev.bradonja.novacast.subtitles
 object SubtitleConverter {
     private val TIMING = Regex("(\\d{1,2}):(\\d{2}):(\\d{2})[,.](\\d{1,3})\\s*-->\\s*(\\d{1,2}):(\\d{2}):(\\d{2})[,.](\\d{1,3})(.*)")
 
-    fun isVtt(text: String): Boolean = text.removePrefix("﻿").trimStart().startsWith("WEBVTT")
+    fun isVtt(text: String): Boolean = text.removePrefix("\uFEFF").trimStart().startsWith("WEBVTT")
 
     fun looksLikeSrt(text: String): Boolean = TIMING.containsMatchIn(text) && !isVtt(text)
 
     /** Returns WebVTT, or null when [text] is neither SRT nor VTT. */
     fun toVtt(text: String): String? {
-        val clean = text.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
+        val clean = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
         if (isVtt(clean)) return clean
         if (!TIMING.containsMatchIn(clean)) return null
         val out = StringBuilder("WEBVTT\n\n")

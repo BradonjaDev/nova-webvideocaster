@@ -294,7 +294,7 @@ fun StreamSheetContent(
                 Column(Modifier.padding(horizontal = Space.sm).clip(Radius.lg).background(c.surfaceRaised).padding(Space.sm)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Artwork(stream.posterUrl, stream.displayTitle, Modifier.size(width = 72.dp, height = 48.dp), shape = Radius.sm) {
-                            if (stream.isPlayingInPage) Tag("läuft", Modifier.align(Alignment.BottomStart).padding(3.dp), color = c.onAccent, background = c.accent)
+                            if (stream.isPlayingInPage) Tag("Läuft", Modifier.align(Alignment.BottomStart).padding(3.dp), color = c.onAccent, background = c.accent)
                         }
                         Spacer(Modifier.width(Space.sm))
                         Column(Modifier.weight(1f)) {
@@ -313,7 +313,7 @@ fun StreamSheetContent(
                     Spacer(Modifier.height(Space.sm))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NovaButton(
-                            "Auf TV abspielen", { onPlay(stream) }, Modifier.weight(1f),
+                            "Abspielen", { onPlay(stream) }, Modifier.weight(1f),
                             icon = if (castable) Icons.Rounded.Tv else Icons.Rounded.Lock, enabled = castable,
                         )
                         Spacer(Modifier.width(Space.xxs))

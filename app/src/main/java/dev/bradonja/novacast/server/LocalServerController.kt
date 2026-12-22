@@ -1,12 +1,10 @@
 package dev.bradonja.novacast.server
 
 import android.content.Context
-import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.core.content.ContextCompat
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.InputStream
@@ -41,20 +39,22 @@ class LocalServerController(context: Context, httpClient: OkHttpClient) {
             return true
         }
         val address = localAddress() ?: return false
-        return try {
+        try {
             server.start(address, allowedClient)
-            ContextCompat.startForegroundService(appContext, Intent(appContext, LocalServerService::class.java))
-            true
         } catch (_: Exception) {
             server.stop()
-            false
+            return false
         }
+        // Android 12+ refuses this while the app is in the background (e.g. the queue advancing with
+        // the screen off). The server still works then, only without protection against being killed.
+        runCatching { LocalServerService.start(appContext) }
+        return true
     }
 
     fun stop() {
         if (!server.isRunning) return
         server.stop()
-        appContext.stopService(Intent(appContext, LocalServerService::class.java))
+        LocalServerService.stop(appContext)
     }
 
     fun relay(url: String, headers: Map<String, String>): String? = runCatching { server.relay(url, headers) }.getOrNull()

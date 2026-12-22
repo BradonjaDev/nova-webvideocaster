@@ -1,6 +1,7 @@
 package dev.bradonja.novacast.server
 
 import dev.bradonja.novacast.core.UrlUtils
+import dev.bradonja.novacast.core.readAtMost
 import dev.bradonja.novacast.detect.StreamCompatibilityAnalyzer
 import java.io.BufferedInputStream
 import java.io.InputStream
@@ -243,7 +244,7 @@ class LocalMediaServer(private val fetcher: UpstreamFetcher? = null) {
             val isDash = "dash+xml" in lowerType || path.endsWith(".mpd")
             val out0 = cors() + mapOf("Cache-Control" to "no-store")
             if (r.status in 200..299 && (isHls || isDash)) {
-                val text = r.body.readNBytes(MAX_MANIFEST_BYTES).toString(Charsets.UTF_8)
+                val text = r.body.readAtMost(MAX_MANIFEST_BYTES).toString(Charsets.UTF_8)
                 val mapper = ProxyUrlMapper(checkNotNull(baseUrl), token)
                 val rewritten = (if (isHls) mapper.rewriteHls(text, upstream) else mapper.rewriteDash(text)).toByteArray(Charsets.UTF_8)
                 val contentType = type.ifBlank { if (isHls) "application/x-mpegURL" else "application/dash+xml" }

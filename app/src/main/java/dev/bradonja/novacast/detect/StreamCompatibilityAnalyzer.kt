@@ -53,6 +53,8 @@ data class StreamAnalysis(
     val hlsSegmentFormat: HlsSegmentFormat? = null,
     val variantUrls: List<String> = emptyList(),
     val subtitles: List<SubtitleTrack> = emptyList(),
+    /** False when the server does not allow the receiver's origin; null when never observed. */
+    val corsOpen: Boolean? = null,
 ) {
     val qualityLabel: String? get() = maxHeight?.let { "${it}p" }
     val castable: Boolean get() = verdict == CompatVerdict.DIRECT || verdict == CompatVerdict.NEEDS_PROXY
@@ -127,6 +129,17 @@ class StreamCompatibilityAnalyzer(private val probe: HttpProbe) {
                     variants = manifest.variants.map { it.url }
                     subtitles = manifest.subtitles
                     if (manifest.allHevc) issues += CompatIssue.HEVC_ONLY
+                    // A master playlist says nothing about live/VOD, length or segment format; one rendition does.
+                    variants.firstOrNull()?.let { variant ->
+                        val headers = if (needsPageHeaders) allowedPageHeaders(pageHeaders) else mapOf("Origin" to RECEIVER_ORIGIN)
+                        val rendition = probe.get(variant, headers, MANIFEST_BYTES).takeIf { it.ok }?.body
+                        (rendition?.let { HlsManifestParser.parse(it, variant) } as? HlsManifest.Media)?.let { media ->
+                            drm = drm ?: media.drm
+                            live = media.isLive
+                            durationMs = if (media.isLive) null else (media.durationSec * 1000).toLong().takeIf { it > 0 }
+                            segmentFormat = media.segmentFormat
+                        }
+                    }
                 }
                 is HlsManifest.Media -> {
                     drm = manifest.drm
@@ -163,6 +176,7 @@ class StreamCompatibilityAnalyzer(private val probe: HttpProbe) {
             type = type, mimeType = mime, issues = issues, httpStatus = response.status,
             maxHeight = maxHeight, isLive = live, durationMs = durationMs,
             hlsSegmentFormat = segmentFormat, variantUrls = variants, subtitles = subtitles,
+            corsOpen = !needsPageHeaders && allowsReceiverOrigin(asReceiver),
         )
     }
 

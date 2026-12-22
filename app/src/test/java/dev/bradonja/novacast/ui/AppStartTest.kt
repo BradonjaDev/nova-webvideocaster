@@ -27,4 +27,25 @@ class AppStartTest {
         assertEquals(1, container.browser.tabs.value.size)
         controller.pause().stop().destroy()
     }
+
+    @Test fun `tabs open, switch, close and never run out`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val browser = (controller.get().application as NovaCastApp).container.browser
+        shadowOf(Looper.getMainLooper()).idle()
+        browser.closeAllTabs()
+        assertTrue(browser.activeTab!!.isStartPage)
+        browser.open("https://a.tld/")
+        assertEquals("an empty tab is reused", 1, browser.tabs.value.size)
+        browser.open("https://b.tld/")
+        assertEquals(2, browser.tabs.value.size); assertEquals("https://b.tld/", browser.activeTab!!.url)
+        browser.selectTab(browser.tabs.value.first().id)
+        browser.load("one piece")
+        assertEquals("https://duckduckgo.com/?q=one+piece", browser.activeTab!!.url)
+        browser.closeTab(browser.activeTab!!.id)
+        assertEquals("https://b.tld/", browser.activeTab!!.url)
+        browser.goHome(); assertTrue(browser.activeTab!!.isStartPage); assertFalse(browser.goBack())
+        browser.closeTab(browser.activeTab!!.id)
+        assertEquals(1, browser.tabs.value.size); assertTrue(browser.activeTab!!.isStartPage)
+        controller.pause().stop().destroy()
+    }
 }

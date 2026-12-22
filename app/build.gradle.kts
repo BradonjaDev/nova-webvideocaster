@@ -50,8 +50,15 @@ android {
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
                 it.maxHeapSize = "2g"
+                it.maxParallelForks = 2
             }
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = true
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
     packaging {

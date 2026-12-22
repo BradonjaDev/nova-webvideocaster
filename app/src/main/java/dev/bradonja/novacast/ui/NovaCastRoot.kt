@@ -1,6 +1,7 @@
 package dev.bradonja.novacast.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -14,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,18 +43,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bradonja.novacast.AppContainer
 import dev.bradonja.novacast.browser.BrowserEvent
@@ -84,6 +90,15 @@ fun NovaCastRoot(container: AppContainer, nav: NavState, onExit: () -> Unit) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val view = LocalView.current
+    SideEffect {
+        (view.context as? Activity)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
     NovaTheme(dark) {
         CompositionLocalProvider(LocalContainer provides container, LocalNav provides nav) {
@@ -223,7 +238,7 @@ private fun Overlay(visible: Boolean, content: @Composable () -> Unit) {
         exit = slideOutVertically(tween(Motion.BASE)) { it / 6 } + fadeOut(tween(Motion.FAST)),
     ) {
         // Swallow touches so nothing underneath reacts.
-        Box(Modifier.fillMaxSize().background(Nova.colors.bg).clickable(enabled = false) {}) { content() }
+        Box(Modifier.fillMaxSize().background(Nova.colors.bg).pointerInput(Unit) { detectTapGestures {} }) { content() }
     }
 }
 

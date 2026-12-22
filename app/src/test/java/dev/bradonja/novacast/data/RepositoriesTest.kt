@@ -1,6 +1,7 @@
 package dev.bradonja.novacast.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -222,7 +223,9 @@ class RepositoriesTest {
     }
 
     @Test fun `backup round trip merges without duplicating`() = runTest {
-        val settings = SettingsRepository(context)
+        // Own store: the app's is being initialised on the main thread, which runTest blocks here.
+        val file = java.io.File(context.cacheDir, "backup-test.preferences_pb").apply { delete() }
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create { file })
         val bookmarks = BookmarkRepository(db, clock)
         val playlists = PlaylistRepository(db, clock)
         val folder = bookmarks.createFolder("Ordner")

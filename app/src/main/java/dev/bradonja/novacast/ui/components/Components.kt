@@ -197,11 +197,11 @@ fun EmptyState(
     }
 }
 
-/** Small uppercase tag, e.g. the stream type. */
+/** Small tag, e.g. stream type or quality. */
 @Composable
 fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Nova.colors.textMuted, background: Color = Nova.colors.surfaceHigh) {
     Text(
-        text.uppercase(),
+        text,
         style = Nova.type.overline,
         color = color,
         maxLines = 1,
@@ -218,9 +218,9 @@ fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color: Color = 
 
 /** Poster or thumbnail; a quiet gradient with the title's initial when there is no image. */
 @Composable
-fun Artwork(url: String?, title: String, modifier: Modifier = Modifier, shape: Shape = Radius.md, overlay: @Composable BoxScope.() -> Unit = {}) {
+fun Artwork(url: String?, title: String, modifier: Modifier = Modifier, shape: Shape = Radius.md, showInitial: Boolean = true, overlay: @Composable BoxScope.() -> Unit = {}) {
     Box(modifier.clip(shape).background(Nova.colors.artworkGradient), contentAlignment = Alignment.Center) {
-        Text(
+        if (showInitial) Text(
             title.trim().take(1).uppercase().ifEmpty { "▶" },
             style = Nova.type.display.copy(fontSize = 28.sp),
             color = Nova.colors.onAccentContainer.copy(alpha = 0.55f),

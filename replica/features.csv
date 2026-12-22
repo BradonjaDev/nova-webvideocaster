@@ -1,0 +1,33 @@
+feature,area,priority,original,clone,notes,description,complexity,relevance,depends,acceptance
+Cast-Geräte finden,Cast,must,yes,yes,nur Build,Google TV/Chromecast im WLAN auflisten,mittel,hoch,"Cast SDK, MediaRouter",TV erscheint in der Geräteliste
+Verbinden mit einem Tipp,Cast,must,yes,yes,Unit-Test (Zustandslogik),"Session starten, Timeout nach 20 s",mittel,hoch,Geräteerkennung,"Kein endloser Spinner, nie zwei Sessions"
+Wiedergabe steuern,Cast,must,yes,yes,Unit-Test (Zustandsabbildung),Play/Pause/Seek/Lautstärke/Stopp,mittel,hoch,Session,TV reagiert auf jede Taste
+Session-Wiederherstellung,Cast,must,yes,yes,Unit-Test (Zustandslogik),Nach App-Neustart oder WLAN-Aussetzer,mittel,hoch,Session,Laufende Wiedergabe ist wieder steuerbar
+Benachrichtigung und Sperrbildschirm,Cast,should,yes,yes,nur Build,Steuerung über das Cast SDK,gering,mittel,Session,Steuerung ohne geöffnete App
+Testvideos,Cast,should,no,yes,Streams real abgerufen; Wiedergabe ungetestet,MP4 und HLS ohne Webseite,gering,mittel,Session,Startet aus den Einstellungen
+Integrierter Browser,Browser,must,yes,yes,Unit-Test (URL-Logik),"Adressleiste, Suche, Vor/Zurück, Neu laden",hoch,hoch,WebView,Übliche Webseiten laden
+Mehrere Tabs,Browser,must,yes,yes,Robolectric-Test,"Öffnen, wechseln, schließen, wiederherstellen",mittel,hoch,Room,Tabs nach Neustart vorhanden
+Vollbildvideo in der Seite,Browser,should,yes,yes,nur Build,Video füllt den Bildschirm,gering,mittel,WebView,Vollbild und zurück
+Pop-ups blockieren,Browser,should,yes,yes,nur Build,Fenster nur auf Wunsch,mittel,hoch,WebView,Kein Fenster öffnet von selbst
+Werbe-Server blockieren,Browser,should,yes,partial,Unit-Test; kein vollständiger Blocker,Kleine eingebaute Hostliste,mittel,hoch,WebView,Bekannte Hosts laden nicht
+Videoerkennung,Erkennung,must,yes,yes,Unit-Test + Chromium,Netzwerkbeobachtung und DOM-Analyse,hoch,hoch,Browser,MP4/HLS/DASH erscheinen in der Liste
+Duplikate und Rangfolge,Erkennung,should,no,yes,Unit-Test,"Laufendes Video oben, Varianten gebündelt",hoch,hoch,Manifest-Parser,HLS-Varianten sind keine eigenen Treffer
+Kompatibilitätsprüfung,Erkennung,must,no,yes,Unit-Test + echtes HTTP,"CORS, Referer, DRM, Codec, Live",hoch,hoch,HTTP,Urteil vor dem Senden
+Weiterleitung über das Handy,Server,must,yes,yes,Unit-Test (echte Sockets),Relay für geschützte Herkunft/CORS,hoch,hoch,LocalMediaServer,"Keine Cookies, nur für den TV"
+Verständliche Fehlerdiagnose,Player,must,no,yes,Unit-Test,Ursache und nächster Schritt,mittel,hoch,Prüfung,Jeder Fehler nennt eine Aktion
+Mini-Player und Player,Player,must,yes,yes,Screenshots,Status auf jeder Seite sichtbar,mittel,hoch,Session,Gerät und Titel jederzeit erkennbar
+Warteschlange,Queue,must,yes,yes,Unit-Test,"Als Nächstes, ans Ende, Shuffle, Repeat",mittel,hoch,Player,Nächstes Video startet von selbst
+Playlists,Bibliothek,must,yes,yes,Robolectric-Test,"Anlegen, bearbeiten, sortieren, duplizieren",mittel,hoch,Room,Übersteht Neustart
+M3U-Import und -Export,Bibliothek,should,yes,yes,Robolectric-Test,Mit Abgrenzung zu HLS-Manifesten,mittel,mittel,Playlists,HLS wird nicht als Liste importiert
+Favoriten mit Ordnern,Bibliothek,must,yes,yes,Robolectric-Test,"Stern, Suche, Favicons, Schnellzugriff",mittel,hoch,Room,Übersteht Neustart
+Browserverlauf,Bibliothek,must,yes,yes,Robolectric-Test,Zuletzt und oft besucht,gering,mittel,Room,"Abschaltbar, löschbar"
+Weiterschauen,Bibliothek,must,yes,yes,Robolectric-Test,"Seite, Folge, Position",hoch,hoch,Verlauf,"Position nur, wenn der TV sie meldet"
+Lokale Dateien,Medien,must,yes,yes,Unit-Test (Server),Video/Audio vom Handy,mittel,mittel,LocalMediaServer,Datei läuft mit Spulen
+Untertitel (VTT/SRT),Medien,should,yes,yes,Unit-Test,Erkannte und eigene Dateien,mittel,hoch,LocalMediaServer,SRT wird umgewandelt
+Teilen aus anderen Apps,Medien,should,yes,yes,nur Build,Links und Mediendateien,gering,mittel,Intents,Link öffnet in NovaCast
+Sicherung und Wiederherstellung,Daten,should,no,yes,Robolectric-Test,Lokale JSON-Datei,mittel,mittel,Room,Keine Duplikate beim Import
+Untertitel-Onlinesuche,Medien,could,yes,no,nicht begonnen,OpenSubtitles,mittel,mittel,API-Schlüssel,-
+Bild-in-Bild lokal,Medien,could,no,no,nicht begonnen,Wiedergabe auf dem Handy,mittel,gering,Media3,-
+Fotos casten,Medien,could,yes,no,nicht begonnen,Bilder auf den TV,gering,gering,LocalMediaServer,-
+AniList/MAL-Synchronisierung,Daten,could,no,no,nur Interface,Nur Schnittstelle vorhanden,hoch,mittel,Verlauf,-
+"Roku, DLNA, Fire TV",Cast,could,yes,skip,nicht Teil von Version 1,Weitere Empfänger,hoch,gering,-,-

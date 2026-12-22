@@ -155,7 +155,8 @@ class MediaPlaybackController(sessionController: CastSessionController, private 
         val request = MediaLoadRequestData.Builder()
             .setMediaInfo(buildMediaInfo(media, loadUrl, subtitles, hlsSegmentFormat))
             .setAutoplay(true)
-            .setCurrentTime(if (media.isLive) 0 else (startPositionMs ?: 0).coerceAtLeast(0))
+            // Left unset otherwise: 0 would send a live stream to the start of its window instead of the live edge.
+            .apply { startPositionMs?.takeIf { it > 0 && !media.isLive }?.let(::setCurrentTime) }
             .setActiveTrackIds(activeSubtitle?.takeIf { it in subtitles.indices }?.let { longArrayOf(trackId(it)) })
             .build()
         lastMediaError = null

@@ -6,12 +6,27 @@ import dev.bradonja.novacast.cast.CastConnectionState.Disconnected
 import dev.bradonja.novacast.cast.CastConnectionState.Disconnecting
 import dev.bradonja.novacast.cast.CastConnectionState.Reconnecting
 import dev.bradonja.novacast.cast.CastConnectionState.Unavailable
+import com.google.android.gms.cast.MediaStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+
+class PlayerStateMapperTest {
+    @Test fun `receiver states map to ours and only idle ends playback`() {
+        assertEquals(PlayerStatus.PLAYING, PlayerStateMapper.status(MediaStatus.PLAYER_STATE_PLAYING))
+        assertEquals(PlayerStatus.PAUSED, PlayerStateMapper.status(MediaStatus.PLAYER_STATE_PAUSED))
+        assertEquals(PlayerStatus.BUFFERING, PlayerStateMapper.status(MediaStatus.PLAYER_STATE_BUFFERING))
+        assertEquals(PlayerStatus.LOADING, PlayerStateMapper.status(MediaStatus.PLAYER_STATE_LOADING))
+        assertEquals(PlayerStatus.IDLE, PlayerStateMapper.status(MediaStatus.PLAYER_STATE_UNKNOWN))
+        assertNull(PlayerStateMapper.end(MediaStatus.PLAYER_STATE_PLAYING, MediaStatus.IDLE_REASON_FINISHED))
+        assertEquals(PlayerStateMapper.End.FINISHED, PlayerStateMapper.end(MediaStatus.PLAYER_STATE_IDLE, MediaStatus.IDLE_REASON_FINISHED))
+        assertEquals(PlayerStateMapper.End.ERROR, PlayerStateMapper.end(MediaStatus.PLAYER_STATE_IDLE, MediaStatus.IDLE_REASON_ERROR))
+        assertEquals(PlayerStateMapper.End.OTHER, PlayerStateMapper.end(MediaStatus.PLAYER_STATE_IDLE, MediaStatus.IDLE_REASON_CANCELED))
+    }
+}
 
 class CastConnectionReducerTest {
     private fun run(start: CastConnectionState, vararg events: CastEvent) = events.fold(start, CastConnectionReducer::reduce)

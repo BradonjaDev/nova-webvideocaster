@@ -111,6 +111,8 @@ class WebBrowserManager(
     val events: SharedFlow<BrowserEvent> = _events.asSharedFlow()
 
     private var restored = false
+    private var foreground = false
+    private var browserVisible = false
     private var scanJob: Job? = null
     private var persistJob: Job? = null
     private val probing = ConcurrentHashMap.newKeySet<String>()
@@ -227,8 +229,17 @@ class WebBrowserManager(
         webViews.values.forEach { configure(it.settings) }
     }
 
-    fun onPause() { webViews.values.forEach { it.onPause() } }
-    fun onResume() { activeWebView()?.onResume() }
+    fun onPause() {
+        foreground = false
+        updateScanning()
+        webViews.values.forEach { it.onPause() }
+    }
+
+    fun onResume() {
+        foreground = true
+        activeWebView()?.onResume()
+        updateScanning()
+    }
 
     /** Clears cookies, cache and web storage of the built-in browser. */
     fun clearBrowsingData() {
@@ -239,9 +250,15 @@ class WebBrowserManager(
 
     /**
      * While the browser is on screen: snapshot the page's media elements and probe new candidates.
-     * Stops as soon as the browser is hidden, so nothing runs in the background.
+     * Stops as soon as the browser or the whole app is hidden, so nothing runs in the background.
      */
     fun setDetectionActive(active: Boolean) {
+        browserVisible = active
+        updateScanning()
+    }
+
+    private fun updateScanning() {
+        val active = browserVisible && foreground
         if (active == (scanJob != null)) return
         scanJob?.cancel()
         scanJob = if (!active) null else scope.launch {
@@ -445,6 +462,11 @@ class WebBrowserManager(
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
             val probe = WebView(contextWrapper)
             probe.webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    destroy(v)
+                    return true
+                }
+
                 override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url.toString()
                     if (UrlUtils.isHttpUrl(target)) {

@@ -33,7 +33,11 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Forward30
+import androidx.compose.material.icons.rounded.Forward5
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -41,6 +45,8 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Replay30
+import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -76,6 +82,7 @@ import dev.bradonja.novacast.cast.PlaybackState
 import dev.bradonja.novacast.cast.PlayerStatus
 import dev.bradonja.novacast.core.TimeFormat
 import dev.bradonja.novacast.core.UrlUtils
+import dev.bradonja.novacast.core.readAtMost
 import dev.bradonja.novacast.playback.CastDiagnostics
 import dev.bradonja.novacast.playback.DiagnosisAction
 import dev.bradonja.novacast.playback.NowPlaying
@@ -184,12 +191,12 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
             return@Column
         }
 
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Spacer(Modifier.height(Space.md))
             Artwork(media?.artworkUrl ?: playback.artworkUrl, title, Modifier.fillMaxWidth().aspectRatio(16f / 10f), shape = Radius.xl) {
                 if (now.preparing || playback.status == PlayerStatus.LOADING || playback.status == PlayerStatus.BUFFERING) {
                     Box(Modifier.matchParentSize().background(c.scrim), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = c.text, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = c.onScrim, strokeWidth = 3.dp)
                     }
                 }
             }
@@ -219,7 +226,7 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val canControl = playback.hasMedia && !now.preparing
                 NovaIconButton(Icons.Rounded.SkipPrevious, "Zurück", actions::previous, enabled = canControl, iconSize = 30.dp)
-                NovaIconButton(Icons.Rounded.Replay10, "$skipSeconds Sekunden zurück", { actions.seekBy(-skipSeconds * 1000L) }, enabled = canControl && !playback.isLive, iconSize = 30.dp)
+                NovaIconButton(when (skipSeconds) { 5 -> Icons.Rounded.Replay5; 10 -> Icons.Rounded.Replay10; 30 -> Icons.Rounded.Replay30; else -> Icons.Rounded.FastRewind }, "$skipSeconds Sekunden zurück", { actions.seekBy(-skipSeconds * 1000L) }, enabled = canControl && !playback.isLive, iconSize = 30.dp)
                 val paused = playback.status == PlayerStatus.PAUSED
                 Box(
                     Modifier.size(72.dp).clip(CircleShape).background(if (canControl) c.accent else c.surfaceHigh)
@@ -229,7 +236,7 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
                 ) {
                     Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null, tint = if (canControl) c.onAccent else c.textFaint, modifier = Modifier.size(38.dp))
                 }
-                NovaIconButton(Icons.Rounded.Forward10, "$skipSeconds Sekunden vor", { actions.seekBy(skipSeconds * 1000L) }, enabled = canControl && !playback.isLive, iconSize = 30.dp)
+                NovaIconButton(when (skipSeconds) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, "$skipSeconds Sekunden vor", { actions.seekBy(skipSeconds * 1000L) }, enabled = canControl && !playback.isLive, iconSize = 30.dp)
                 NovaIconButton(Icons.Rounded.SkipNext, "Nächstes Video", actions::next, enabled = queue.hasNext, iconSize = 30.dp)
             }
             Spacer(Modifier.height(Space.sm))
@@ -332,7 +339,7 @@ private fun SubtitleSheet(now: NowPlaying, playback: PlaybackState, onDismiss: (
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val text = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_SUBTITLE_BYTES).toString(Charsets.UTF_8) } }.getOrNull()
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readAtMost(MAX_SUBTITLE_BYTES).toString(Charsets.UTF_8) } }.getOrNull()
             }
             val vtt = text?.let(SubtitleConverter::toVtt)
             if (vtt == null) error = "Diese Datei ist weder SRT noch WebVTT."

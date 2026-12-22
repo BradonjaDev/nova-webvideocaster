@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import dev.bradonja.novacast.MainActivity
 import dev.bradonja.novacast.R
 
@@ -32,6 +33,7 @@ class LocalServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        created = true
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Weiterleitung zum Fernseher", NotificationManager.IMPORTANCE_LOW).apply {
@@ -63,19 +65,41 @@ class LocalServerService : Service() {
             }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // stop() may arrive before the system got around to creating the service.
+        if (!wanted) stopSelf()
+        return START_NOT_STICKY
+    }
 
     override fun onDestroy() {
+        created = false
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
         super.onDestroy()
     }
 
-    private companion object {
-        const val CHANNEL = "relay"
-        const val NOTIFICATION_ID = 4201
+    companion object {
+        @Volatile private var wanted = false
+        @Volatile private var created = false
+
+        fun start(context: Context) {
+            wanted = true
+            ContextCompat.startForegroundService(context, Intent(context, LocalServerService::class.java))
+        }
+
+        /**
+         * Stopping a service that was requested but not yet created crashes the app on Android
+         * ("did not then call startForeground"), so in that window the service stops itself.
+         */
+        fun stop(context: Context) {
+            wanted = false
+            if (created) context.stopService(Intent(context, LocalServerService::class.java))
+        }
+
+        private const val CHANNEL = "relay"
+        private const val NOTIFICATION_ID = 4201
 
         /** Upper bound for one uninterrupted relay; the lock is released earlier when the cast ends. */
-        const val MAX_HOLD_MS = 6L * 60 * 60 * 1000
+        private const val MAX_HOLD_MS = 6L * 60 * 60 * 1000
     }
 }

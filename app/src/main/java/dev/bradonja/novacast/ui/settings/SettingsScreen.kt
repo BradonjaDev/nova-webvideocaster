@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bradonja.novacast.BuildConfig
+import dev.bradonja.novacast.core.readAtMost
+import dev.bradonja.novacast.core.TestStreams
 import dev.bradonja.novacast.data.RoutingMode
 import dev.bradonja.novacast.data.SearchEngine
 import dev.bradonja.novacast.data.Settings
@@ -77,7 +79,7 @@ fun SettingsScreen(showMessage: (String) -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val summary = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readNBytes(32 * 1024 * 1024).toString(Charsets.UTF_8) } }.getOrNull()?.let { container.backup.restore(it) }
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readAtMost(32 * 1024 * 1024).toString(Charsets.UTF_8) } }.getOrNull()?.let { container.backup.restore(it) }
             }
             showMessage(summary?.let { "Wiederhergestellt: ${it.bookmarks} Favoriten, ${it.playlists} Playlists, ${it.history} Verlaufseinträge" } ?: "Das ist keine NovaCast-Sicherung.")
         }
@@ -99,7 +101,7 @@ fun SettingsScreen(showMessage: (String) -> Unit) {
             Choice("Suchmaschine", settings.searchEngine.label) { picker = "search" }
             Toggle("Pop-ups blockieren", "Neue Fenster öffnen sich nie von selbst. Du kannst sie bei Bedarf gezielt öffnen.", settings.blockPopups) { v -> update { it.copy(blockPopups = v) } }
             Toggle("Bekannte Werbe-Server blockieren", "Kleine eingebaute Liste; kein vollständiger Werbeblocker.", settings.blockAdHosts) { v -> update { it.copy(blockAdHosts = v) } }
-            Toggle("Desktop-Ansicht anfordern", null, settings.desktopSite) { v -> update { it.copy(desktopSite = v) }; container.browser.applySettings() }
+            Toggle("Desktop-Ansicht anfordern", null, settings.desktopSite) { v -> update { it.copy(desktopSite = v) } }
             Toggle("Tabs beim Start wiederherstellen", null, settings.restoreTabs) { v -> update { it.copy(restoreTabs = v) } }
             Toggle("Browserverlauf speichern", null, settings.keepBrowserHistory) { v -> update { it.copy(keepBrowserHistory = v) } }
             ListRow("Browserdaten löschen", subtitle = "Cookies, Cache und Website-Daten des eingebauten Browsers", onClick = { clearData = true }, titleColor = c.danger)
@@ -110,6 +112,10 @@ fun SettingsScreen(showMessage: (String) -> Unit) {
             Group("Daten")
             ListRow("Sicherung exportieren", subtitle = "Favoriten, Playlists, Verlauf und Einstellungen als Datei", onClick = { exporter.launch("novacast-sicherung.json") })
             ListRow("Sicherung importieren", subtitle = "Fügt Daten hinzu, überschreibt nichts Bestehendes", onClick = { importer.launch(arrayOf("application/json", "*/*")) })
+
+            Group("Verbindung testen")
+            ListRow("Testvideo abspielen (MP4)", subtitle = "Prüft Verbindung und Wiedergabe ohne Webseite", onClick = { container.playback.play(TestStreams.MP4) })
+            ListRow("Teststream abspielen (HLS)", subtitle = "Adaptiver Stream mit mehreren Qualitätsstufen", onClick = { container.playback.play(TestStreams.HLS) })
 
             Group("Über")
             ListRow("NovaCast ${BuildConfig.VERSION_NAME}", subtitle = "Empfänger: Google Default Media Receiver · kein Konto, keine Werbung, kein Tracking")

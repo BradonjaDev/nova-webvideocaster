@@ -101,6 +101,7 @@ import dev.bradonja.novacast.ui.theme.Nova
 import dev.bradonja.novacast.ui.theme.Radius
 import dev.bradonja.novacast.ui.theme.Size
 import dev.bradonja.novacast.ui.theme.Space
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -132,7 +133,6 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
     LaunchedEffect(Unit) { browser.restore() }
     DisposableEffect(Unit) {
         browser.setDetectionActive(true)
-        browser.onResume()
         onDispose { browser.setDetectionActive(false) }
     }
     LaunchedEffect(settings.desktopSite, settings.blockPopups) { browser.applySettings() }
@@ -192,7 +192,14 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
                     }
                     DropdownMenuItem({ Text(if (settings.desktopSite) "Mobile Ansicht" else "Desktop-Ansicht") }, {
                         menuOpen = false
-                        scope.launch { container.settingsRepository.update { it.copy(desktopSite = !it.desktopSite) }; browser.applySettings(); browser.reload() }
+                        scope.launch {
+                            val target = !settings.desktopSite
+                            container.settingsRepository.update { it.copy(desktopSite = target) }
+                            // Reload only once the new user agent is really in place.
+                            container.settings.first { it.desktopSite == target }
+                            browser.applySettings()
+                            browser.reload()
+                        }
                     })
                 }
             }

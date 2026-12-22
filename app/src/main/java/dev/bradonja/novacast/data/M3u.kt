@@ -21,7 +21,7 @@ object M3uParser {
     private val ATTR = Regex("([a-zA-Z0-9-]+)=\"([^\"]*)\"")
 
     fun parse(text: String): M3uResult {
-        val clean = text.removePrefix("﻿")
+        val clean = text.removePrefix("\uFEFF")
         if (HlsManifestParser.looksLikeHls(clean)) return M3uResult.HlsManifest
         val lines = clean.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
         if (lines.isEmpty()) return M3uResult.NotM3u

@@ -203,6 +203,7 @@ class PlaybackCoordinator(
 
             var analysis: StreamAnalysis? = null
             var routing = forceRouting ?: Routing.DIRECT
+            var dropTracks = false
             val loadUrl: String?
 
             if (media.isLocalFile) {
@@ -235,6 +236,12 @@ class PlaybackCoordinator(
                         RoutingMode.AUTO -> if (analysis?.verdict == CompatVerdict.NEEDS_PROXY) Routing.PHONE_PROXY else Routing.DIRECT
                     }
                 }
+                // With text tracks the receiver fetches the video itself with CORS, so even a plain MP4
+                // fails if its server does not allow that. Relaying fixes it; "always direct" goes without subtitles.
+                val hasTracks = subtitles != null || playableTracks(media, analysis).isNotEmpty()
+                if (hasTracks && routing == Routing.DIRECT && analysis?.corsOpen == false) {
+                    if (subtitles != null || (forceRouting == null && prefs.routingMode == RoutingMode.AUTO)) routing = Routing.PHONE_PROXY else dropTracks = true
+                }
                 if (!keepServer && routing == Routing.DIRECT) server.stop()
                 loadUrl = if (routing == Routing.PHONE_PROXY) {
                     if (server.ensureStarted(allowedClient())) server.relay(media.url, media.requestHeaders) else null
@@ -254,7 +261,7 @@ class PlaybackCoordinator(
             )
             val previous = withContext(Dispatchers.IO) { history.get(media.historyKey) }
             val resumeAt = startAt ?: PlaybackHistoryRepository.resumePosition(previous).takeIf { prefs.autoResume || fromHistory }
-            val tracks = subtitles ?: prepareSubtitles((media.subtitles + analysis?.subtitles.orEmpty()).distinctBy { it.url }, routing)
+            val tracks = subtitles ?: if (dropTracks) emptyList() else prepareSubtitles(playableTracks(media, analysis), routing)
 
             val result = player.load(enriched, loadUrl, tracks, activeSubtitle, resumeAt, analysis?.hlsSegmentFormat)
             if (!result.success) {
@@ -274,9 +281,14 @@ class PlaybackCoordinator(
 
     /** Remote subtitle files need CORS on the receiver; when the stream is relayed, relay them as well. */
     private fun prepareSubtitles(tracks: List<SubtitleTrack>, routing: Routing): List<SubtitleTrack> =
-        tracks.filter { it.url.substringBefore('?').endsWith(".vtt", true) || it.local }.take(MAX_SUBTITLES).map { track ->
+        tracks.map { track ->
             if (routing == Routing.PHONE_PROXY && !track.local) track.copy(url = server.relay(track.url, emptyMap()) ?: track.url) else track
         }
+
+    /** Side-loaded WebVTT files only. Renditions inside an HLS manifest are handled by the receiver itself. */
+    private fun playableTracks(media: CastableMedia, analysis: StreamAnalysis?): List<SubtitleTrack> =
+        (media.subtitles + analysis?.subtitles.orEmpty()).distinctBy { it.url }
+            .filter { it.url.substringBefore('?').endsWith(".vtt", true) || it.local }.take(MAX_SUBTITLES)
 
     private fun fail(media: CastableMedia, routing: Routing, diagnosis: CastDiagnosis, analysis: StreamAnalysis? = null) {
         _nowPlaying.value = NowPlaying(media = media, routing = routing, diagnosis = diagnosis, analysis = analysis)
