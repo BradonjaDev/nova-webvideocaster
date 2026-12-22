@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#0B0B10</color>
+    <color name="launcher_background">#14102B</color>
+    <style name="Theme.NovaCast" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="colorPrimary">#A594FF</item>
+        <item name="colorAccent">#A594FF</item>
+    </style>
+</resources>
