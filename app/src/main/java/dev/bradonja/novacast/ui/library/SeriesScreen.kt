@@ -40,10 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bradonja.novacast.core.TimeFormat
+import dev.bradonja.novacast.core.UrlUtils
 import dev.bradonja.novacast.data.db.EpisodeEntity
 import dev.bradonja.novacast.data.db.SeasonEntity
 import dev.bradonja.novacast.data.db.SeriesWithCount
@@ -54,8 +56,10 @@ import dev.bradonja.novacast.series.label
 import dev.bradonja.novacast.ui.LocalContainer
 import dev.bradonja.novacast.ui.LocalNav
 import dev.bradonja.novacast.ui.components.Artwork
+import dev.bradonja.novacast.ui.components.ButtonKind
 import dev.bradonja.novacast.ui.components.ConfirmDialog
 import dev.bradonja.novacast.ui.components.EmptyState
+import dev.bradonja.novacast.ui.components.InputDialog
 import dev.bradonja.novacast.ui.components.ListRow
 import dev.bradonja.novacast.ui.components.NovaButton
 import dev.bradonja.novacast.ui.components.NovaIconButton
@@ -68,11 +72,12 @@ import kotlinx.coroutines.launch
 data class EpisodeRow(val episode: EpisodeEntity, val progress: Float?, val completed: Boolean, val playing: Boolean)
 
 @Composable
-internal fun SeriesTab() {
+internal fun SeriesTab(showMessage: (String) -> Unit) {
     val container = LocalContainer.current
     val nav = LocalNav.current
     val list by remember { container.series.observeAll() }.collectAsStateWithLifecycle(null)
     val series = list ?: return
+    SeriesImportButton(showMessage, Modifier.padding(horizontal = Space.page, vertical = Space.xs))
     if (series.isEmpty()) {
         EmptyState(Icons.Rounded.VideoLibrary, "Noch keine Serien", "Öffne im Browser die Seite einer Serie oder Folge. Findet NovaCast eine Folgenliste, erscheint unten „Folgen“ – ein Tipp, und die Serie liegt hier.")
         return
@@ -84,6 +89,26 @@ internal fun SeriesTab() {
                 onClick = { nav.seriesId = s.id }, leading = { Artwork(s.artworkUrl, s.title, Modifier.size(width = 44.dp, height = 64.dp), shape = Radius.sm) },
             )
         }
+    }
+}
+
+/** Stores a whole series from the address of its page, without opening the browser. */
+@Composable
+internal fun SeriesImportButton(showMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalContainer.current
+    val nav = LocalNav.current
+    val progress by container.seriesImport.progress.collectAsStateWithLifecycle()
+    var asking by remember { mutableStateOf(false) }
+    NovaButton(
+        if (progress != null) "Serie wird gelesen …" else "Serie von Webseite", { asking = true }, modifier.fillMaxWidth(),
+        kind = ButtonKind.SECONDARY, icon = Icons.Rounded.VideoLibrary, enabled = progress == null, loading = progress != null,
+    )
+    if (asking) {
+        InputDialog("Ganze Serie speichern", "Auslesen", "Adresse der Serienseite", { input, _ ->
+            val url = UrlUtils.toNavigableUrl(input, "%s")?.takeIf(UrlUtils::isHttpUrl)
+            if (url == null) showMessage("Das ist keine gültige Web-Adresse.")
+            else container.seriesImport.importFrom(url) { id -> if (id != null) nav.seriesId = id else showMessage("Auf dieser Seite wurde keine Folgenliste gefunden.") }
+        }, { asking = false }, firstKeyboard = KeyboardType.Uri)
     }
 }
 
@@ -100,6 +125,8 @@ fun SeriesScreen(seriesId: Long, showMessage: (String) -> Unit) {
     var chosen by remember(seriesId) { mutableStateOf<Int?>(null) }
     var loading by remember(seriesId) { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    val progress by container.seriesImport.progress.collectAsStateWithLifecycle()
+    val reading = progress?.takeIf { it.seriesId == seriesId }
 
     val all = episodes ?: return
     val watched = remember(history) { history.associateBy { EpisodeParser.normalize(it.historyKey) } }
@@ -132,7 +159,9 @@ fun SeriesScreen(seriesId: Long, showMessage: (String) -> Unit) {
     SeriesContent(
         title = series?.title.orEmpty(), artworkUrl = series?.artworkUrl,
         seasons = (all.map { it.season } + seasons.map { it.season }).distinct().sorted(), season = season,
-        rows = rows.filter { it.episode.season == season }, resume = resume, loading = loading,
+        rows = rows.filter { it.episode.season == season }, resume = resume, loading = loading || reading != null,
+        readingLabel = reading?.takeIf { it.total > 0 }?.let { "Staffel ${it.done + 1} von ${it.total} wird gelesen …" },
+        missingSeasons = seasons.count { s -> all.none { it.season == s.season } }, onLoadAll = { container.seriesImport.complete(seriesId) },
         onBack = { nav.seriesId = null }, onSeason = { chosen = it }, onRefresh = { load(season) }, onDelete = { deleting = true },
         onPage = { series?.let { nav.openInBrowser(container, it.pageUrl) } },
         onPlay = { container.episodes.open(it, series?.title.orEmpty()) },
@@ -144,6 +173,7 @@ fun SeriesScreen(seriesId: Long, showMessage: (String) -> Unit) {
 fun SeriesContent(
     title: String, artworkUrl: String?, seasons: List<Int>, season: Int, rows: List<EpisodeRow>, resume: EpisodeRow?, loading: Boolean,
     onBack: () -> Unit, onSeason: (Int) -> Unit, onRefresh: () -> Unit, onDelete: () -> Unit, onPage: () -> Unit, onPlay: (EpisodeEntity) -> Unit,
+    readingLabel: String? = null, missingSeasons: Int = 0, onLoadAll: () -> Unit = {},
 ) {
     val c = Nova.colors
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
@@ -171,6 +201,8 @@ fun SeriesContent(
                 seasons.forEach { s -> Chip(if (s == 0) "Extras" else "Staffel $s", s == season) { onSeason(s) } }
             }
         } else Spacer(Modifier.height(Space.md))
+        if (readingLabel != null) Text(readingLabel, style = Nova.type.caption, color = c.accent, modifier = Modifier.padding(horizontal = Space.page, vertical = Space.xs))
+        else if (missingSeasons > 0 && !loading) NovaButton(if (missingSeasons == 1) "Fehlende Staffel laden" else "$missingSeasons fehlende Staffeln laden", onLoadAll, Modifier.padding(horizontal = Space.xs), kind = ButtonKind.GHOST)
         if (rows.isEmpty()) {
             EmptyState(Icons.Rounded.VideoLibrary, if (loading) "Folgen werden geladen …" else "Keine Folgen geladen", if (loading) "Die Seite der Staffel wird gelesen." else "Tippe oben auf Aktualisieren, um die Folgen dieser Staffel zu laden.")
             return@Column

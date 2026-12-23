@@ -101,7 +101,7 @@ fun LibraryScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
         }
         Spacer(Modifier.height(Space.xs))
         when (nav.libraryTab) {
-            LibraryTab.SERIES -> SeriesTab()
+            LibraryTab.SERIES -> SeriesTab(showMessage)
             LibraryTab.PLAYLISTS -> PlaylistsTab(showMessage)
             LibraryTab.FAVORITES -> FavoritesTab(showMessage)
             LibraryTab.HISTORY -> HistoryTab()
@@ -155,6 +155,7 @@ private fun PlaylistsTab(showMessage: (String) -> Unit) {
         NovaButton("Neue Playlist", { creating = true }, icon = Icons.Rounded.Add)
         NovaButton("M3U importieren", { importer.launch(arrayOf("*/*")) }, kind = ButtonKind.SECONDARY)
     }
+    SeriesImportButton(showMessage, Modifier.padding(horizontal = Space.page))
     val list = playlists
     when {
         list == null -> Unit

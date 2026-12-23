@@ -47,6 +47,14 @@ class SeriesRepository(private val db: NovaDatabase, private val clock: () -> Lo
     /** The page of a season the site links to; null for season numbers it does not have. */
     suspend fun seasonUrl(seriesId: Long, season: Int): String? = if (season < 2) null else dao.seasons(seriesId).firstOrNull { it.season == season }?.url
 
+    /** Seasons the site links to whose episodes have not been read yet. */
+    suspend fun missingSeasons(seriesId: Long): List<SeasonEntity> {
+        val known = dao.episodes(seriesId).map { it.season }.toSet()
+        return dao.seasons(seriesId).filter { it.season !in known }
+    }
+
+    suspend fun keyOf(seriesId: Long): String? = dao.byId(seriesId)?.seriesKey
+
     suspend fun touch(seriesId: Long) = dao.touch(seriesId, clock())
     suspend fun delete(id: Long) = dao.delete(id)
 

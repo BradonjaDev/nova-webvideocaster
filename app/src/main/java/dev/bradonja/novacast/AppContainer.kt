@@ -21,6 +21,7 @@ import dev.bradonja.novacast.detect.VideoDetectionEngine
 import dev.bradonja.novacast.playback.PlaybackCoordinator
 import dev.bradonja.novacast.playback.QueueManager
 import dev.bradonja.novacast.series.EpisodeNavigator
+import dev.bradonja.novacast.series.SeriesImporter
 import dev.bradonja.novacast.series.SeriesRepository
 import dev.bradonja.novacast.server.LocalServerController
 import kotlinx.coroutines.CoroutineScope
@@ -66,5 +67,6 @@ class AppContainer(context: Context) {
     val browser = WebBrowserManager(appContext, detection, analyzer, browserHistory, bookmarks, favicons, database.tabs(), scope, settings)
 
     val series = SeriesRepository(database)
+    val seriesImport = SeriesImporter(scope, series, read = browser::readEpisodes)
     val episodes = EpisodeNavigator(scope, browser, detection, playback, series)
 }

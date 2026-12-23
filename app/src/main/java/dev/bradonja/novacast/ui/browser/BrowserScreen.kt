@@ -130,7 +130,12 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
     val episodePages by browser.episodePages.collectAsStateWithLifecycle()
     val episodePage = activeId?.let(episodePages::get)?.takeIf { it.episodes.isNotEmpty() }
     fun openSeries() {
-        episodePage?.let { page -> scope.launch { nav.seriesId = container.series.save(page) } }
+        episodePage?.let { page -> scope.launch {
+                val id = container.series.save(page)
+                nav.seriesId = id
+                // One tap stores the whole series, not only the season on this page.
+                container.seriesImport.complete(id)
+            } }
     }
 
     var streamsOpen by remember { mutableStateOf(false) }
