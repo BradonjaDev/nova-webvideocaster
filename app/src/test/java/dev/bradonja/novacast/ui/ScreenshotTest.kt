@@ -117,6 +117,10 @@ class ScreenshotTest {
         PlayerContent(NowPlaying(media, Routing.DIRECT), playing, CastConnectionState.Connected(tv), QueueState(entries = queue.entries.take(1), currentIndex = 0), 10, NoPlayer, hasEpisodes = true, nextEpisode = "S1 · F13 · Der lange Weg")
     }
 
+    @Test fun player_opening() = shot("player_opening") {
+        PlayerContent(NowPlaying(), PlaybackState(), CastConnectionState.Connected(tv), QueueState(), 10, NoPlayer, openingEpisode = "Der lange Weg · S1 · F4")
+    }
+
     @Test fun series() = shot("series") {
         val titles = listOf("Der Aufbruch", null, "Regen über der Stadt", "Ein sehr langer Folgentitel, der auf zwei Zeilen umbricht und trotzdem lesbar bleibt", "Wiedersehen", "Das Ende der Reise")
         val rows = titles.mapIndexed { i, t -> EpisodeRow(EpisodeEntity(i + 1L, 1, 1, i + 1, t, "https://a.tld/${i + 1}"), if (i == 2) 0.4f else null, i < 2, i == 2) }

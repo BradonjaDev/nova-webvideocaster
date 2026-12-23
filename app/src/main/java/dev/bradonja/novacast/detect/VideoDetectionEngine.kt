@@ -173,6 +173,9 @@ class VideoDetectionEngine(private val clock: () -> Long = System::currentTimeMi
         _streams.value = _streams.value + (tabId to list)
     }
 
+    /** True once the page has asked for any video at all, checked or not. */
+    fun hasCandidates(tabId: String): Boolean = streamsFor(tabId).isNotEmpty() || pendingAnalysis(tabId).isNotEmpty()
+
     /** Streams that still need a network probe before they may be listed or labelled. */
     fun pendingAnalysis(tabId: String): List<DetectedStream> = synchronized(lock) {
         tabs[tabId]?.let { t -> t.streams.entries.filter { (k, s) -> s.analysis == null && k !in t.variantKeys && !s.likelyAd }.map { it.value } }.orEmpty()

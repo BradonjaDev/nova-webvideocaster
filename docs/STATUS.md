@@ -1,12 +1,12 @@
 # Status
 
-Version 0.4.0, 23.12.2026
+Version 0.5.0, 23.12.2026
 
 | Prüfstufe | Stand |
 |---|---|
 | Implementiert | Meilensteine 1 bis 5, Ausnahmen in der [Feature-Matrix](FEATURES.md) |
 | Build | Debug-APK und verkleinerter Release-Build (unsigniert) laufen durch |
-| Automatisch getestet | 150 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
+| Automatisch getestet | 152 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
 | Echtes Netz | Beide Teststreams abgerufen und als direkt abspielbar eingestuft |
 | Erkennungsskript | In echtem Chromium geprüft, nicht in Android WebView |
 | Emulator | **Nicht getestet** (die Build-Umgebung unterstützt keinen) |
@@ -40,7 +40,7 @@ Bei Fehlern im Player hilft der Text unter **Details anzeigen**.
 ## Bekannte Grenzen
 
 - Gespeichert werden Folgenlisten, keine Videos. Zum Abspielen ist Internet nötig.
-- Folgenlisten werden nur erkannt, wenn die Seite normale Links mit Staffel- und Folgennummern hat. Lädt ein Player sein Video erst nach einem Tipp, muss man in der Seite einmal auf Play tippen; die App bedient Webseiten nicht selbst.
+- Folgenlisten werden nur erkannt, wenn die Seite normale Links mit Staffel- und Folgennummern hat. Beim Start einer Folge drückt die App im Hintergrund bis zu viermal auf Play. Hilft das nicht oder verlangt die Seite eine Bestätigung, dass ein Mensch davorsitzt, erscheint die Webseite.
 - Die nächste Folge startet nur bei geöffneter App von allein, weil Android Webseiten im Hintergrund anhält.
 - Der Weiterleitungsschutz ist nur als Logik getestet, nicht auf einzelnen Webseiten. Werbung innerhalb einer Seite entfernt er nicht. Eine Anmeldung über eine fremde Seite braucht unter Umständen einen Tipp auf „Öffnen“.
 - Der Fernseher muss das Format beherrschen. HEVC und MKV können scheitern, umgewandelt wird nichts.

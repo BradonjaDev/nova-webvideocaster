@@ -22,12 +22,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** An episode whose page is open and whose video has not shown up yet. */
-data class OpeningEpisode(val episode: EpisodeEntity, val seriesTitle: String, val needsTap: Boolean = false)
+data class OpeningEpisode(val episode: EpisodeEntity, val seriesTitle: String, val needsTap: Boolean = false, val tabId: String = "")
 
 /**
  * Plays episodes by opening their page and handing the first real video found there to the TV.
- * Many players only load their video after a tap; then the page is shown and the user taps play
- * once. The app never presses anything on a page itself.
+ * The page works out of sight; the app presses its play button for the user, a few times at most.
+ * Only if that does not help, or the page wants to know whether a human is there, is it shown.
  */
 class EpisodeNavigator(
     private val scope: CoroutineScope,
@@ -106,9 +106,10 @@ class EpisodeNavigator(
         val id = browser.openWatched(episode.url)
         tabId = id
         previousTab?.let(browser::closeTab)
-        _opening.value = OpeningEpisode(episode, seriesTitle)
+        _opening.value = OpeningEpisode(episode, seriesTitle, tabId = id)
         job = scope.launch {
             var waited = 0L
+            var presses = 0
             while (waited < GIVE_UP_MS) {
                 delay(POLL_MS); waited += POLL_MS
                 if (browser.tabs.value.none { it.id == id }) break
@@ -121,7 +122,15 @@ class EpisodeNavigator(
                     _casting.tryEmit(Unit)
                     break
                 }
-                if (waited >= SHOW_PAGE_AFTER_MS && _opening.value?.needsTap == false) {
+                if (_opening.value?.needsTap != false) continue
+                var askUser = waited >= SHOW_PAGE_AFTER_MS
+                // Once the page has requested a video, pressing again would only pause it.
+                if (!askUser && presses < PRESS_AT_MS.size && waited >= PRESS_AT_MS[presses] && !detection.hasCandidates(id)) {
+                    presses++
+                    askUser = browser.pressPlay(id).needsUser
+                }
+                if (askUser) {
+                    browser.selectTab(id)
                     _opening.value = _opening.value?.copy(needsTap = true)
                     _showPage.tryEmit(Unit)
                 }
@@ -132,6 +141,7 @@ class EpisodeNavigator(
 
     fun cancel() {
         job?.cancel()
+        tabId?.let(browser::release)
         finish()
     }
 
@@ -145,7 +155,9 @@ class EpisodeNavigator(
     companion object {
         private const val POLL_MS = 500L
         private const val SETTLE_MS = 1500L
-        private const val SHOW_PAGE_AFTER_MS = 8000L
+        /** The first tap often only clears an overlay, hence more than one try. */
+        private val PRESS_AT_MS = longArrayOf(3000, 6000, 9500, 13_000)
+        private const val SHOW_PAGE_AFTER_MS = 20_000L
         private const val GIVE_UP_MS = 10 * 60_000L
         private const val MIN_EPISODE_SECONDS = 120.0
 

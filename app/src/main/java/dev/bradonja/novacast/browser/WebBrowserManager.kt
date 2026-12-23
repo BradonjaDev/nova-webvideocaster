@@ -25,6 +25,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import dev.bradonja.novacast.core.UrlUtils
 import dev.bradonja.novacast.data.BookmarkRepository
 import dev.bradonja.novacast.data.BrowserHistoryRepository
@@ -311,11 +313,49 @@ class WebBrowserManager(
 
     /** Opens [url] in a new tab, loads it right away and watches it for videos. */
     fun openWatched(url: String): String {
-        val id = newTab(url)
-        webViewFor(id)
+        val id = newTab(url, activate = false)
         watch(id)
+        webViewFor(id)?.let { view ->
+            // The user pressed play in the app, so the page may start; it stays silent because the TV does the talking.
+            view.settings.mediaPlaybackRequiresUserGesture = false
+            setMuted(view, true)
+        }
         return id
     }
+
+    private fun setMuted(view: WebView, muted: Boolean) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) WebViewCompat.setAudioMuted(view, muted)
+    }
+
+    /** Hands a watched page back to normal browsing, with sound. */
+    fun release(tabId: String) { webViews[tabId]?.let { setMuted(it, false) } }
+
+    /** Presses play on the page once. Returns what was found; a human check is reported, not touched. */
+    suspend fun pressPlay(tabId: String): PlayPoint {
+        val view = webViews[tabId] ?: return PlayPoint()
+        val raw = CompletableDeferred<String?>()
+        view.evaluateJavascript(PlayPress.SCRIPT) { raw.complete(it) }
+        val point = PlayPress.decode(withTimeoutOrNull(2000) { raw.await() })
+        if (point.isTap && view.width > 0 && view.height > 0) {
+            delay(250) // the spot was just scrolled into view
+            val x = point.x * view.width
+            val y = point.y * view.height
+            val down = SystemClock.uptimeMillis()
+            fun send(action: Int) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).let { view.dispatchTouchEvent(it); it.recycle() }
+            appTap = true
+            try {
+                send(MotionEvent.ACTION_DOWN)
+                delay(70)
+                send(MotionEvent.ACTION_UP)
+            } finally {
+                appTap = false
+            }
+        }
+        return point
+    }
+
+    /** True while the app itself taps. Such a tap is no evidence that the user wanted to follow a link. */
+    private var appTap = false
 
     /** Drops the loaded page of a tab, and with it any sound; the tab stays and loads again when shown. */
     fun unload(tabId: String) {
@@ -448,7 +488,9 @@ class WebBrowserManager(
             true
         }
         setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_UP) requestFocusNodeHref(receiver.obtainMessage())
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                if (appTap) guardFor(tabId).onTap(null, SystemClock.elapsedRealtime()) else requestFocusNodeHref(receiver.obtainMessage())
+            }
             false
         }
     }
@@ -580,6 +622,8 @@ class WebBrowserManager(
             val block = settings.value.blockPopups
             // Windows nobody tapped for are dropped without a word; a notice would only be another distraction.
             if (block && !isUserGesture) return false
+            // Out of sight, every window is unwanted.
+            val outOfSight = tabId == watchedTab && tabId != _activeTabId.value
             val opener = view.url
             // Capture where the new window wants to go without ever showing it.
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
@@ -591,7 +635,8 @@ class WebBrowserManager(
                     if (handled || !UrlUtils.isHttpUrl(target)) return
                     handled = true
                     v.stopLoading()
-                    if (!block || NavigationGuard.sameSite(opener, target)) newTab(target)
+                    if (outOfSight) Unit
+                    else if (!block || NavigationGuard.sameSite(opener, target)) newTab(target)
                     else update(tabId) { it.copy(blocked = BlockedNavigation(target, isPopup = true)) }
                     v.post { destroy(v) }
                 }

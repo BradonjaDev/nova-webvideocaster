@@ -33,7 +33,7 @@ Gespeichert wird immer auch die Seitenadresse. Ist ein Stream-Link abgelaufen, �
 
 ## Serien und Folgen
 
-`EpisodeParser` erkennt Folgen an den gewöhnlichen Links einer Seite und kennt keine einzelnen Anbieter. `SeriesRepository` speichert die Adressen der Folgenseiten, nicht die Videolinks, weil diese ablaufen. `EpisodeNavigator` öffnet eine Folgenseite in einem neuen Tab, wartet auf das erste geprüfte Video und übergibt es an den `PlaybackCoordinator`.
+`EpisodeParser` erkennt Folgen an den gewöhnlichen Links einer Seite und kennt keine einzelnen Anbieter. `SeriesRepository` speichert die Adressen der Folgenseiten, nicht die Videolinks, weil diese ablaufen. `EpisodeNavigator` öffnet eine Folgenseite in einem neuen Tab, lässt ihn verdeckt hinter der Oberfläche arbeiten, drückt über `PlayPress` auf Play, wartet auf das erste geprüfte Video und übergibt es an den `PlaybackCoordinator`.
 
 ## Sicherheit
 

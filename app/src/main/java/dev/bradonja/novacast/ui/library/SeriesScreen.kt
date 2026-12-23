@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,7 @@ import dev.bradonja.novacast.ui.components.InputDialog
 import dev.bradonja.novacast.ui.components.ListRow
 import dev.bradonja.novacast.ui.components.NovaButton
 import dev.bradonja.novacast.ui.components.NovaIconButton
+import dev.bradonja.novacast.ui.components.NovaSheet
 import dev.bradonja.novacast.ui.components.ThinProgress
 import dev.bradonja.novacast.ui.theme.Nova
 import dev.bradonja.novacast.ui.theme.Radius
@@ -164,7 +166,7 @@ fun SeriesScreen(seriesId: Long, showMessage: (String) -> Unit) {
         missingSeasons = seasons.count { s -> all.none { it.season == s.season } }, onLoadAll = { container.seriesImport.complete(seriesId) },
         onBack = { nav.seriesId = null }, onSeason = { chosen = it }, onRefresh = { load(season) }, onDelete = { deleting = true },
         onPage = { series?.let { nav.openInBrowser(container, it.pageUrl) } },
-        onPlay = { container.episodes.open(it, series?.title.orEmpty()) },
+        onPlay = { nav.playEpisode(container, it, series?.title.orEmpty()) },
     )
     if (deleting) ConfirmDialog("Serie entfernen?", "Die Folgenliste wird gelöscht. Dein Verlauf bleibt erhalten.", "Entfernen", { scope.launch { container.series.delete(seriesId); nav.seriesId = null } }, { deleting = false }, destructive = true)
 }
@@ -210,19 +212,49 @@ fun SeriesContent(
         LazyColumn(Modifier.fillMaxSize()) {
             items(rows, key = { it.episode.id }) { row ->
                 Column {
-                    ListRow(
-                        row.episode.title ?: "Folge ${row.episode.number}",
-                        subtitle = when { row.playing -> "Läuft gerade"; row.episode.title != null -> "Folge ${row.episode.number}"; else -> null },
-                        onClick = { onPlay(row.episode) }, titleColor = if (row.playing) c.accent else c.text,
-                        leading = {
-                            Box(Modifier.size(44.dp).clip(Radius.sm).background(if (row.playing) c.accentContainer else c.surfaceRaised), contentAlignment = Alignment.Center) {
-                                Text(row.episode.number.toString(), style = Nova.type.bodyStrong, color = if (row.playing) c.onAccentContainer else c.textMuted)
-                            }
-                        },
-                        trailing = { if (row.completed) Icon(Icons.Rounded.CheckCircle, "Gesehen", tint = c.success, modifier = Modifier.padding(end = Space.md).size(20.dp)) else Spacer(Modifier.width(Space.md)) },
-                    )
+                    EpisodeListRow(row) { onPlay(row.episode) }
                     if (!row.completed) row.progress?.let { ThinProgress(it, Modifier.padding(horizontal = Space.page)) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeListRow(row: EpisodeRow, onClick: () -> Unit) {
+    val c = Nova.colors
+    ListRow(
+        row.episode.title ?: "Folge ${row.episode.number}",
+        subtitle = when { row.playing -> "Läuft gerade"; row.episode.title != null -> "Folge ${row.episode.number}"; else -> null },
+        onClick = { onClick() }, titleColor = if (row.playing) c.accent else c.text,
+        leading = {
+            Box(Modifier.size(44.dp).clip(Radius.sm).background(if (row.playing) c.accentContainer else c.surfaceRaised), contentAlignment = Alignment.Center) {
+                Text(row.episode.number.toString(), style = Nova.type.bodyStrong, color = if (row.playing) c.onAccentContainer else c.textMuted)
+            }
+        },
+        trailing = { if (row.completed) Icon(Icons.Rounded.CheckCircle, "Gesehen", tint = c.success, modifier = Modifier.padding(end = Space.md).size(20.dp)) else Spacer(Modifier.width(Space.md)) },
+    )
+}
+
+/** Seasons and episodes inside the player: pick one and it plays, without leaving. */
+@Composable
+fun EpisodeSheet(seriesId: Long, seriesTitle: String, currentSeason: Int, onDismiss: () -> Unit) {
+    val container = LocalContainer.current
+    val nav = LocalNav.current
+    val all by remember(seriesId) { container.series.observeEpisodes(seriesId) }.collectAsStateWithLifecycle(emptyList<EpisodeEntity>())
+    val history by remember { container.watchHistory.observeRecent(1000) }.collectAsStateWithLifecycle(emptyList<WatchHistoryEntity>())
+    val current by container.episodes.current.collectAsStateWithLifecycle()
+    val done = remember(history) { history.filter { it.completed }.map { EpisodeParser.normalize(it.historyKey) }.toSet() }
+    var season by remember { mutableStateOf(currentSeason) }
+    val seasons = all.map { it.season }.distinct()
+    NovaSheet(onDismiss, seriesTitle) {
+        if (seasons.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            seasons.forEach { s -> Chip(if (s == 0) "Extras" else "Staffel $s", s == season) { season = s } }
+        }
+        LazyColumn(Modifier.heightIn(max = 460.dp)) {
+            items(all.filter { it.season == season }, key = { it.id }) { e ->
+                val playing = current?.current?.id == e.id
+                EpisodeListRow(EpisodeRow(e, null, e.url in done, playing)) { nav.playEpisode(container, e, seriesTitle); onDismiss() }
             }
         }
     }

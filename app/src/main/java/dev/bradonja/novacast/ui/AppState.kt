@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.bradonja.novacast.AppContainer
+import dev.bradonja.novacast.data.db.EpisodeEntity
 
 enum class MainTab(val label: String) { HOME("Start"), BROWSER("Browser"), LIBRARY("Bibliothek") }
 enum class LibraryTab(val label: String) { SERIES("Serien"), PLAYLISTS("Playlists"), FAVORITES("Favoriten"), HISTORY("Verlauf"), LOCAL("Lokal") }
@@ -29,6 +30,13 @@ class NavState {
         playlistId != null -> { playlistId = null; true }
         seriesId != null -> { seriesId = null; true }
         else -> false
+    }
+
+    /** Starts an episode and stays in the app: the player shows progress, a missing TV is asked for at once. */
+    fun playEpisode(container: AppContainer, episode: EpisodeEntity, seriesTitle: String) {
+        container.episodes.open(episode, seriesTitle)
+        playerOpen = true
+        if (!container.session.state.value.isConnected) devicePickerOpen = true
     }
 
     /** Closes everything on top and shows the browser's current tab. */

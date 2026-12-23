@@ -2,7 +2,7 @@
 
 Android-App, die Videos aus dem eingebauten Browser, aus Playlists oder vom Handy auf Google TV und Chromecast abspielt. Ohne Konto, Werbung und Tracking.
 
-> **Stand 0.4.0:** gebaut und automatisiert getestet. Der Test mit Google TV steht noch aus. Einzelheiten in [docs/STATUS.md](docs/STATUS.md).
+> **Stand 0.5.0:** gebaut und automatisiert getestet. Der Test mit Google TV steht noch aus. Einzelheiten in [docs/STATUS.md](docs/STATUS.md).
 
 ## So funktioniert es
 

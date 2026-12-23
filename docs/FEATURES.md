@@ -27,7 +27,7 @@ Quelle: `replica/features.csv`. **Die Funktionen wurden noch nicht einzeln auf e
 | M3U-Import und -Export | Mit Abgrenzung zu HLS-Manifesten | mittel | mittel | Soll | Playlists | HLS wird nicht als Liste importiert | implementiert | Robolectric-Test |
 | Serien und Folgen | Folgenlisten von Webseiten, Staffeln, gesehen-Status | hoch | hoch | Muss | Browser, Room | Folge startet aus der App heraus | implementiert | Unit-Test, Robolectric, Chromium; nicht am Gerät |
 | Ganze Serie speichern | Alle Staffeln per Tipp oder Adresse; nur Listen, keine Videos | mittel | hoch | Soll | Serien | Jede Staffel wird einmal gelesen | implementiert | Robolectric-Test |
-| Nächste Folge | Auch über Staffelgrenzen, automatisch bei offener App | hoch | hoch | Muss | Serien, Erkennung | Ein Tipp öffnet und sendet die nächste Folge | implementiert | Unit-Test (Auswahl); Ablauf nicht am Gerät |
+| Nächste Folge | Auch über Staffelgrenzen, automatisch bei offener App | hoch | hoch | Muss | Serien, Erkennung | Folge startet, ohne dass die Webseite erscheint | implementiert | Unit-Test (Auswahl); Ablauf nicht am Gerät |
 | Favoriten mit Ordnern | Stern, Suche, Favicons, Schnellzugriff | mittel | hoch | Muss | Room | Übersteht Neustart | implementiert | Robolectric-Test |
 | Browserverlauf | Zuletzt und oft besucht | gering | mittel | Muss | Room | Abschaltbar, löschbar | implementiert | Robolectric-Test |
 | Weiterschauen | Seite, Folge, Position | hoch | hoch | Muss | Verlauf | Position nur, wenn der TV sie meldet | implementiert | Robolectric-Test |

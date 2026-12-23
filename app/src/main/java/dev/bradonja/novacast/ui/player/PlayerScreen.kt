@@ -103,6 +103,7 @@ import dev.bradonja.novacast.ui.components.NovaIconButton
 import dev.bradonja.novacast.ui.components.NovaSheet
 import dev.bradonja.novacast.ui.components.Tag
 import dev.bradonja.novacast.ui.components.headerWash
+import dev.bradonja.novacast.ui.library.EpisodeSheet
 import dev.bradonja.novacast.ui.theme.Nova
 import dev.bradonja.novacast.ui.theme.Radius
 import dev.bradonja.novacast.ui.theme.Space
@@ -142,6 +143,7 @@ fun PlayerScreen() {
     val settings by container.settings.collectAsStateWithLifecycle()
     var queueOpen by remember { mutableStateOf(false) }
     var subtitlesOpen by remember { mutableStateOf(false) }
+    var episodesOpen by remember { mutableStateOf(false) }
     val skip = settings.skipSeconds * 1000L
 
     val episode by container.episodes.current.collectAsStateWithLifecycle()
@@ -168,20 +170,22 @@ fun PlayerScreen() {
                 else -> container.playback.dismissDiagnosis()
             }
             override fun dismissDiagnosis() = container.playback.dismissDiagnosis()
-            override fun openEpisodes() { episode?.let { nav.seriesId = it.series.id; nav.playerOpen = false } }
+            override fun openEpisodes() { episodesOpen = true }
         }
     }
     PlayerContent(
         now, playback, connection, queue, settings.skipSeconds, actions,
-        hasEpisodes = episode != null, nextEpisode = episode?.next?.let { listOfNotNull(it.label(), it.title).joinToString(" · ") }, openingEpisode = opening?.episode?.label(),
+        hasEpisodes = episode != null, nextEpisode = episode?.next?.let { listOfNotNull(it.label(), it.title).joinToString(" · ") }, openingEpisode = opening?.let { "${it.seriesTitle} · ${it.episode.label()}" }, onCancelOpening = container.episodes::cancel,
     )
 
+    val episodeContext = episode
+    if (episodesOpen && episodeContext != null) EpisodeSheet(episodeContext.series.id, episodeContext.series.title, episodeContext.current.season) { episodesOpen = false }
     if (queueOpen) QueueSheet(queue, { queueOpen = false })
     if (subtitlesOpen) SubtitleSheet(now, playback) { subtitlesOpen = false }
 }
 
 @Composable
-fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConnectionState, queue: QueueState, skipSeconds: Int, actions: PlayerActions, hasEpisodes: Boolean = false, nextEpisode: String? = null, openingEpisode: String? = null) {
+fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConnectionState, queue: QueueState, skipSeconds: Int, actions: PlayerActions, hasEpisodes: Boolean = false, nextEpisode: String? = null, openingEpisode: String? = null, onCancelOpening: () -> Unit = {}) {
     val c = Nova.colors
     val media = now.media
     val title = media?.title ?: playback.title
@@ -195,6 +199,18 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
             NovaIconButton(Icons.Rounded.Tv, "Gerät wechseln oder trennen", actions::openDevices, tint = if (connection.isConnected) c.ice else c.text)
         }
 
+        if (title == null && openingEpisode != null) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Artwork(null, openingEpisode, Modifier.fillMaxWidth().aspectRatio(16f / 10f), shape = Radius.xl, showInitial = false) { CircularProgressIndicator(color = c.accent, strokeWidth = 3.dp) }
+                Spacer(Modifier.height(Space.lg))
+                Text(openingEpisode, style = Nova.type.headline, color = c.text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(Space.xxs))
+                Text("Video wird geladen …", style = Nova.type.body, color = c.textMuted)
+                Spacer(Modifier.height(Space.lg))
+                NovaButton("Abbrechen", onCancelOpening, kind = ButtonKind.SECONDARY)
+            }
+            return@Column
+        }
         if (title == null) {
             EmptyState(Icons.Rounded.Tv, "Nichts in Wiedergabe", "Wähle ein Video im Browser oder in der Bibliothek, um es auf dem Fernseher zu starten.", Modifier.weight(1f))
             return@Column

@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -168,7 +172,7 @@ private fun Shell(onExit: () -> Unit) {
     LaunchedEffect(connection) {
         if (connection is CastConnectionState.Connected) {
             askForNotifications()
-            if (now.pending != null || now.preparing) nav.devicePickerOpen = false
+            if (now.pending != null || now.preparing || opening != null) nav.devicePickerOpen = false
         }
     }
     DisposableEffect(nav.devicePickerOpen) {
@@ -189,8 +193,10 @@ private fun Shell(onExit: () -> Unit) {
     val bottomInset = Size.navBar + if (showMini) Size.miniPlayer + Space.xs else 0.dp
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
+        // The episode's page works behind the app: attached, so that it behaves normally, but covered.
+        opening?.takeIf { !it.needsTap }?.let { HiddenPage(it.tabId) }
         val padding = PaddingValues(bottom = bottomInset)
-        Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding()) {
             when (nav.tab) {
                 MainTab.HOME -> HomeScreen(padding)
                 MainTab.BROWSER -> BrowserScreen(padding, ::showMessage)
@@ -220,7 +226,7 @@ private fun Shell(onExit: () -> Unit) {
         Overlay(nav.playlistId != null) { nav.playlistId?.let { PlaylistDetailScreen(it, ::showMessage) } }
         Overlay(nav.settingsOpen) { SettingsScreen(::showMessage) }
         Overlay(nav.playerOpen) { PlayerScreen() }
-        opening?.let { EpisodeBanner(it, container.episodes::cancel, Modifier.align(Alignment.TopCenter)) }
+        opening?.takeIf { it.needsTap || !nav.playerOpen }?.let { EpisodeBanner(it, container.episodes::cancel, Modifier.align(Alignment.TopCenter)) }
         FullscreenVideoOverlay()
     }
 
@@ -236,6 +242,24 @@ private fun Shell(onExit: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun HiddenPage(tabId: String) {
+    val browser = LocalContainer.current.browser
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { FrameLayout(it).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS } },
+        update = { frame ->
+            val view = browser.webViewFor(tabId)
+            if (view != null && frame.getChildAt(0) !== view) {
+                frame.removeAllViews()
+                (view.parent as? ViewGroup)?.removeView(view)
+                frame.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+        },
+        onRelease = { it.removeAllViews() },
+    )
 }
 
 @Composable
