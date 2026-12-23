@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -88,6 +89,7 @@ import dev.bradonja.novacast.playback.DiagnosisAction
 import dev.bradonja.novacast.playback.NowPlaying
 import dev.bradonja.novacast.playback.QueueState
 import dev.bradonja.novacast.playback.RepeatMode
+import dev.bradonja.novacast.series.label
 import dev.bradonja.novacast.subtitles.SubtitleConverter
 import dev.bradonja.novacast.ui.LocalContainer
 import dev.bradonja.novacast.ui.LocalNav
@@ -126,6 +128,7 @@ interface PlayerActions {
     fun openPage()
     fun diagnosis(action: DiagnosisAction)
     fun dismissDiagnosis()
+    fun openEpisodes() = Unit
 }
 
 @Composable
@@ -141,6 +144,8 @@ fun PlayerScreen() {
     var subtitlesOpen by remember { mutableStateOf(false) }
     val skip = settings.skipSeconds * 1000L
 
+    val episode by container.episodes.current.collectAsStateWithLifecycle()
+    val opening by container.episodes.opening.collectAsStateWithLifecycle()
     val actions = remember(container, nav, skip) {
         object : PlayerActions {
             override fun close() { nav.playerOpen = false }
@@ -163,16 +168,20 @@ fun PlayerScreen() {
                 else -> container.playback.dismissDiagnosis()
             }
             override fun dismissDiagnosis() = container.playback.dismissDiagnosis()
+            override fun openEpisodes() { episode?.let { nav.seriesId = it.series.id; nav.playerOpen = false } }
         }
     }
-    PlayerContent(now, playback, connection, queue, settings.skipSeconds, actions)
+    PlayerContent(
+        now, playback, connection, queue, settings.skipSeconds, actions,
+        hasEpisodes = episode != null, nextEpisode = episode?.next?.let { listOfNotNull(it.label(), it.title).joinToString(" · ") }, openingEpisode = opening?.episode?.label(),
+    )
 
     if (queueOpen) QueueSheet(queue, { queueOpen = false })
     if (subtitlesOpen) SubtitleSheet(now, playback) { subtitlesOpen = false }
 }
 
 @Composable
-fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConnectionState, queue: QueueState, skipSeconds: Int, actions: PlayerActions) {
+fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConnectionState, queue: QueueState, skipSeconds: Int, actions: PlayerActions, hasEpisodes: Boolean = false, nextEpisode: String? = null, openingEpisode: String? = null) {
     val c = Nova.colors
     val media = now.media
     val title = media?.title ?: playback.title
@@ -221,6 +230,12 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
         }
 
         Column(Modifier.padding(horizontal = Space.xl)) {
+            val upNext = when {
+                openingEpisode != null -> "$openingEpisode wird geöffnet …"
+                queue.hasNext -> queue.upcoming.firstOrNull()?.media?.title?.let { "Als Nächstes: $it" }
+                else -> nextEpisode?.let { "Als Nächstes: $it" }
+            }
+            if (upNext != null) Text(upNext, style = Nova.type.label, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             SeekBar(playback, enabled = now.diagnosis == null && !now.preparing, onSeek = actions::seekTo)
             Spacer(Modifier.height(Space.xs))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +252,7 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
                     Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null, tint = if (canControl) c.onAccent else c.textFaint, modifier = Modifier.size(38.dp))
                 }
                 NovaIconButton(when (skipSeconds) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, "$skipSeconds Sekunden vor", { actions.seekBy(skipSeconds * 1000L) }, enabled = canControl && !playback.isLive, iconSize = 30.dp)
-                NovaIconButton(Icons.Rounded.SkipNext, "Nächstes Video", actions::next, enabled = queue.hasNext, iconSize = 30.dp)
+                NovaIconButton(Icons.Rounded.SkipNext, "Nächstes Video", actions::next, enabled = queue.hasNext || nextEpisode != null, iconSize = 30.dp)
             }
             Spacer(Modifier.height(Space.sm))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,8 +264,9 @@ fun PlayerContent(now: NowPlaying, playback: PlaybackState, connection: CastConn
                 )
             }
             Row(Modifier.fillMaxWidth().padding(bottom = Space.sm), horizontalArrangement = Arrangement.SpaceBetween) {
-                NovaButton("Warteschlange" + if (queue.upcoming.isNotEmpty()) " · ${queue.upcoming.size}" else "", actions::openQueue, kind = ButtonKind.SECONDARY, icon = Icons.AutoMirrored.Rounded.QueueMusic)
+                NovaButton((if (hasEpisodes) "Queue" else "Warteschlange") + if (queue.upcoming.isNotEmpty()) " · ${queue.upcoming.size}" else "", actions::openQueue, kind = ButtonKind.SECONDARY, icon = Icons.AutoMirrored.Rounded.QueueMusic)
                 Row {
+                    if (hasEpisodes) NovaIconButton(Icons.Rounded.VideoLibrary, "Alle Folgen", actions::openEpisodes)
                     NovaIconButton(Icons.Rounded.Subtitles, "Untertitel", actions::openSubtitles, enabled = playback.hasMedia, tint = if (playback.activeSubtitle != null) c.accent else c.text)
                     if (media?.pageUrl != null) NovaIconButton(Icons.Rounded.Public, "Ursprungsseite öffnen", actions::openPage)
                     NovaIconButton(Icons.Rounded.Stop, "Wiedergabe beenden", actions::stop, tint = c.danger)

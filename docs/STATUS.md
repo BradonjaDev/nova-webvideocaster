@@ -1,12 +1,12 @@
 # Status
 
-Version 0.2.0, 23.12.2026
+Version 0.3.0, 23.12.2026
 
 | Prüfstufe | Stand |
 |---|---|
 | Implementiert | Meilensteine 1 bis 5, Ausnahmen in der [Feature-Matrix](FEATURES.md) |
 | Build | Debug-APK und verkleinerter Release-Build (unsigniert) laufen durch |
-| Automatisch getestet | 135 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
+| Automatisch getestet | 147 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
 | Echtes Netz | Beide Teststreams abgerufen und als direkt abspielbar eingestuft |
 | Erkennungsskript | In echtem Chromium geprüft, nicht in Android WebView |
 | Emulator | **Nicht getestet** (die Build-Umgebung unterstützt keinen) |
@@ -31,12 +31,16 @@ Die App ist damit ein Testkandidat, kein fertiges Produkt.
 - [ ] WLAN kurz aus und an: Verbindung kommt zurück
 - [ ] Weiterschauen startet an der richtigen Stelle
 - [ ] Favoriten und Playlists sind nach Neustart da
+- [ ] Folgenliste wird auf der Serienseite erkannt
+- [ ] Nächste Folge startet aus dem Player heraus
 - [ ] Lokale Datei und eigene Untertitel laufen
 
 Bei Fehlern im Player hilft der Text unter **Details anzeigen**.
 
 ## Bekannte Grenzen
 
+- Folgenlisten werden nur erkannt, wenn die Seite normale Links mit Staffel- und Folgennummern hat. Lädt ein Player sein Video erst nach einem Tipp, muss man in der Seite einmal auf Play tippen; die App bedient Webseiten nicht selbst.
+- Die nächste Folge startet nur bei geöffneter App von allein, weil Android Webseiten im Hintergrund anhält.
 - Der Weiterleitungsschutz ist nur als Logik getestet, nicht auf einzelnen Webseiten. Werbung innerhalb einer Seite entfernt er nicht. Eine Anmeldung über eine fremde Seite braucht unter Umständen einen Tipp auf „Öffnen“.
 - Der Fernseher muss das Format beherrschen. HEVC und MKV können scheitern, umgewandelt wird nichts.
 - Die Erkennung findet nur, was der Player über das Netz lädt. Aus Einzelteilen zusammengesetzte Videos ohne Manifest lassen sich nicht übertragen.

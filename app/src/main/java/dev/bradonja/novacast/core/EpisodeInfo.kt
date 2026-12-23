@@ -11,7 +11,7 @@ data class EpisodeInfo(val seriesTitle: String?, val season: Int?, val episode: 
 }
 
 object EpisodeInfoParser {
-    private val SXE = Regex("(?i)\\bS(\\d{1,2})\\s*[.\\-_ ]?\\s*E(\\d{1,4})\\b")
+    private val SXE = Regex("(?i)\\bS(\\d{1,2})\\s*[.\\-_/ ]?\\s*E(\\d{1,4})\\b")
     private val SEASON_EPISODE = Regex("(?i)\\b(?:season|staffel)\\s*(\\d{1,2})\\D{1,12}?(?:episode|folge|ep\\.?)\\s*(\\d{1,4})\\b")
     private val X_FORMAT = Regex("\\b(\\d{1,2})x(\\d{1,3})\\b")
     private val EPISODE = Regex("(?i)\\b(?:episode|folge|ep\\.?|e|#)\\s*[-_ ]?(\\d{1,4})\\b")

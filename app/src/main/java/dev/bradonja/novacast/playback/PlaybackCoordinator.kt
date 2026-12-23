@@ -134,7 +134,13 @@ class PlaybackCoordinator(
     /** Continues a history entry where it stopped. Falls back to the page when the stream link is gone. */
     fun resume(media: CastableMedia) = start(queue.playNow(media), fromHistory = true)
 
-    fun next() { queue.next(userInitiated = true)?.let(::start) ?: _events.tryEmit(PlaybackUiEvent.Message("Ende der Warteschlange")) }
+    /** Asked when the queue has nothing more; returns true when it found something to go on with. */
+    var onQueueEnd: () -> Boolean = { false }
+
+    fun next() {
+        val entry = queue.next(userInitiated = true)
+        if (entry != null) start(entry) else if (!onQueueEnd()) _events.tryEmit(PlaybackUiEvent.Message("Ende der Warteschlange"))
+    }
     fun previous() {
         val position = player.state.value.positionMs ?: 0
         if (position > RESTART_THRESHOLD_MS || !queue.state.value.hasPrevious) player.seekTo(0) else queue.previous()?.let(::start)
@@ -223,7 +229,7 @@ class PlaybackCoordinator(
                     if (fromHistory && analysis.verdict == CompatVerdict.UNREACHABLE && media.pageUrl != null) {
                         _nowPlaying.value = NowPlaying()
                         queue.remove(entry.entryId)
-                        _events.tryEmit(PlaybackUiEvent.Message("Der gespeicherte Stream-Link ist abgelaufen – die Seite wird geöffnet."))
+                        _events.tryEmit(PlaybackUiEvent.Message("Der gespeicherte Link ist abgelaufen. Die Seite wird neu geöffnet."))
                         _events.tryEmit(PlaybackUiEvent.OpenPage(media.pageUrl))
                         return@launch
                     }
@@ -334,6 +340,7 @@ class PlaybackCoordinator(
                 }
                 val next = queue.next(userInitiated = false)
                 if (next != null) start(next) else {
+                    if (queue.state.value.autoAdvance) onQueueEnd()
                     queue.clearCurrent()
                     server.stop()
                     _nowPlaying.value = NowPlaying()

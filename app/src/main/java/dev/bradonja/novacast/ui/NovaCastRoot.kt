@@ -73,6 +73,8 @@ import dev.bradonja.novacast.ui.components.NovaSheet
 import dev.bradonja.novacast.ui.home.HomeScreen
 import dev.bradonja.novacast.ui.library.LibraryScreen
 import dev.bradonja.novacast.ui.library.PlaylistDetailScreen
+import dev.bradonja.novacast.ui.library.EpisodeBanner
+import dev.bradonja.novacast.ui.library.SeriesScreen
 import dev.bradonja.novacast.ui.player.PlayerScreen
 import dev.bradonja.novacast.ui.settings.SettingsScreen
 import dev.bradonja.novacast.ui.theme.Motion
@@ -122,6 +124,11 @@ private fun Shell(onExit: () -> Unit) {
     val playback by container.player.state.collectAsStateWithLifecycle()
     val queue by container.queue.state.collectAsStateWithLifecycle()
 
+    val episode by container.episodes.current.collectAsStateWithLifecycle()
+    val opening by container.episodes.opening.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { container.episodes.showPage.collect { nav.showBrowser() } }
+    LaunchedEffect(Unit) { container.episodes.casting.collect { nav.playerOpen = true } }
+
     fun showMessage(text: String) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
@@ -141,7 +148,7 @@ private fun Shell(onExit: () -> Unit) {
         container.playback.events.collect { event ->
             when (event) {
                 PlaybackUiEvent.PickDevice -> nav.devicePickerOpen = true
-                is PlaybackUiEvent.OpenPage -> nav.openInBrowser(container, event.url)
+                is PlaybackUiEvent.OpenPage -> if (!container.episodes.openPage(event.url)) nav.openInBrowser(container, event.url)
                 is PlaybackUiEvent.Message -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     val result = snackbar.showSnackbar(event.text, event.actionLabel, duration = if (event.actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short)
@@ -197,7 +204,7 @@ private fun Shell(onExit: () -> Unit) {
             }
             AnimatedVisibility(showMini, enter = slideInVertically(tween(Motion.BASE)) { it } + fadeIn(), exit = slideOutVertically(tween(Motion.FAST)) { it } + fadeOut()) {
                 MiniPlayer(
-                    now, playback, connection.deviceNameOrNull, queue.hasNext,
+                    now, playback, connection.deviceNameOrNull, queue.hasNext || episode?.next != null,
                     onOpen = { nav.playerOpen = true }, onPlayPause = container.player::togglePlayPause, onNext = container.playback::next,
                     modifier = Modifier.padding(bottom = Space.xs),
                 )
@@ -209,9 +216,11 @@ private fun Shell(onExit: () -> Unit) {
             }
         }
 
+        Overlay(nav.seriesId != null) { nav.seriesId?.let { SeriesScreen(it, ::showMessage) } }
         Overlay(nav.playlistId != null) { nav.playlistId?.let { PlaylistDetailScreen(it, ::showMessage) } }
         Overlay(nav.settingsOpen) { SettingsScreen(::showMessage) }
         Overlay(nav.playerOpen) { PlayerScreen() }
+        opening?.let { EpisodeBanner(it, container.episodes::cancel, Modifier.align(Alignment.TopCenter)) }
         FullscreenVideoOverlay()
     }
 

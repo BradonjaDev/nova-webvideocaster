@@ -1,6 +1,7 @@
 package dev.bradonja.novacast.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -9,9 +10,12 @@ import androidx.room.RoomDatabase
     entities = [
         BookmarkFolderEntity::class, BookmarkEntity::class, PlaylistEntity::class, PlaylistItemEntity::class,
         WatchHistoryEntity::class, BrowserHistoryEntity::class, TabEntity::class,
+        SeriesEntity::class, EpisodeEntity::class, SeasonEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // Version 2 only adds the series tables.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class NovaDatabase : RoomDatabase() {
     abstract fun bookmarks(): BookmarkDao
@@ -19,6 +23,7 @@ abstract class NovaDatabase : RoomDatabase() {
     abstract fun watchHistory(): WatchHistoryDao
     abstract fun browserHistory(): BrowserHistoryDao
     abstract fun tabs(): TabDao
+    abstract fun series(): SeriesDao
 
     companion object {
         fun create(context: Context): NovaDatabase =

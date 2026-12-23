@@ -20,6 +20,8 @@ Mini-Player und Player,Player,must,yes,yes,Screenshots,Status auf jeder Seite si
 Warteschlange,Queue,must,yes,yes,Unit-Test,"Als Nächstes, ans Ende, Shuffle, Repeat",mittel,hoch,Player,Nächstes Video startet von selbst
 Playlists,Bibliothek,must,yes,yes,Robolectric-Test,"Anlegen, bearbeiten, sortieren, duplizieren",mittel,hoch,Room,Übersteht Neustart
 M3U-Import und -Export,Bibliothek,should,yes,yes,Robolectric-Test,Mit Abgrenzung zu HLS-Manifesten,mittel,mittel,Playlists,HLS wird nicht als Liste importiert
+Serien und Folgen,Bibliothek,must,no,yes,"Unit-Test, Robolectric, Chromium; nicht am Gerät","Folgenlisten von Webseiten, Staffeln, gesehen-Status",hoch,hoch,"Browser, Room",Folge startet aus der App heraus
+Nächste Folge,Player,must,no,yes,Unit-Test (Auswahl); Ablauf nicht am Gerät,"Auch über Staffelgrenzen, automatisch bei offener App",hoch,hoch,"Serien, Erkennung",Ein Tipp öffnet und sendet die nächste Folge
 Favoriten mit Ordnern,Bibliothek,must,yes,yes,Robolectric-Test,"Stern, Suche, Favicons, Schnellzugriff",mittel,hoch,Room,Übersteht Neustart
 Browserverlauf,Bibliothek,must,yes,yes,Robolectric-Test,Zuletzt und oft besucht,gering,mittel,Room,"Abschaltbar, löschbar"
 Weiterschauen,Bibliothek,must,yes,yes,Robolectric-Test,"Seite, Folge, Position",hoch,hoch,Verlauf,"Position nur, wenn der TV sie meldet"

@@ -53,6 +53,7 @@ import dev.bradonja.novacast.core.TimeFormat
 import dev.bradonja.novacast.core.UrlUtils
 import dev.bradonja.novacast.data.db.BookmarkEntity
 import dev.bradonja.novacast.data.db.PlaylistWithCount
+import dev.bradonja.novacast.data.db.SeriesWithCount
 import dev.bradonja.novacast.data.db.SiteVisits
 import dev.bradonja.novacast.data.db.WatchHistoryEntity
 import dev.bradonja.novacast.data.toMedia
@@ -94,6 +95,7 @@ data class HomeUiState(
     val recentSites: List<SiteItem> = emptyList(),
     val playlists: List<PlaylistWithCount> = emptyList(),
     val loaded: Boolean = true,
+    val series: List<SeriesWithCount> = emptyList(),
 )
 
 interface HomeActions {
@@ -109,6 +111,8 @@ interface HomeActions {
     fun showAllFavorites()
     fun showAllPlaylists()
     fun showHistory()
+    fun openSeries(id: Long) = Unit
+    fun showAllSeries() = Unit
 }
 
 fun WatchHistoryEntity.toContinueItem(now: Long = System.currentTimeMillis()): ContinueItem {
@@ -135,6 +139,8 @@ fun HomeScreen(contentPadding: PaddingValues) {
     val visited by remember { container.browserHistory.recentPages(12) }.collectAsStateWithLifecycle(emptyList<SiteVisits>())
     val playlists by remember { container.playlists.observePlaylists() }.collectAsStateWithLifecycle(emptyList<PlaylistWithCount>())
 
+    val series by remember { container.series.observeAll() }.collectAsStateWithLifecycle(emptyList<SeriesWithCount>())
+
     val favoriteUrls = bookmarks.map { it.url }.toSet()
     val state = HomeUiState(
         connection = connection,
@@ -143,6 +149,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
         recentSites = visited.filter { it.url !in favoriteUrls }.take(3).map { SiteItem(it.url, it.title, container.favicons.pathFor(it.url)) },
         playlists = playlists.take(8),
         loaded = history != null,
+        series = series.take(10),
     )
     val actions = remember(container, nav) {
         object : HomeActions {
@@ -160,6 +167,8 @@ fun HomeScreen(contentPadding: PaddingValues) {
             override fun openPlaylist(id: Long) { nav.playlistId = id }
             override fun showAllFavorites() { nav.libraryTab = LibraryTab.FAVORITES; nav.tab = MainTab.LIBRARY }
             override fun showAllPlaylists() { nav.libraryTab = LibraryTab.PLAYLISTS; nav.tab = MainTab.LIBRARY }
+            override fun openSeries(id: Long) { nav.seriesId = id }
+            override fun showAllSeries() { nav.libraryTab = LibraryTab.SERIES; nav.tab = MainTab.LIBRARY }
             override fun showHistory() { nav.libraryTab = LibraryTab.HISTORY; nav.tab = MainTab.LIBRARY }
         }
     }
@@ -210,6 +219,22 @@ fun HomeContent(state: HomeUiState, actions: HomeActions, contentPadding: Paddin
             item(key = "continue") {
                 LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     items(state.continueWatching, key = { it.id }) { item -> ContinueCard(item, actions) }
+                }
+            }
+        }
+
+        if (state.series.isNotEmpty()) {
+            item(key = "series-h") { SectionHeader("Deine Serien", actionLabel = "Alle", onAction = actions::showAllSeries) }
+            item(key = "series") {
+                LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    items(state.series, key = { it.id }) { s ->
+                        Column(Modifier.width(116.dp).clickable(role = Role.Button) { actions.openSeries(s.id) }) {
+                            Artwork(s.artworkUrl, s.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f), shape = Radius.md)
+                            Spacer(Modifier.height(Space.xs))
+                            Text(s.title, style = Nova.type.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${s.episodeCount} Folgen", style = Nova.type.caption, color = c.textMuted)
+                        }
+                    }
                 }
             }
         }

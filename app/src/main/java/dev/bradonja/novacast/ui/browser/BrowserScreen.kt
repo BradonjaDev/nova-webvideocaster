@@ -127,6 +127,12 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
     val bookmark by remember(tab?.url) { container.bookmarks.observe(tab?.url.orEmpty()) }.collectAsStateWithLifecycle(null)
     val playlists by remember { container.playlists.observePlaylists() }.collectAsStateWithLifecycle(emptyList<PlaylistWithCount>())
 
+    val episodePages by browser.episodePages.collectAsStateWithLifecycle()
+    val episodePage = activeId?.let(episodePages::get)?.takeIf { it.episodes.isNotEmpty() }
+    fun openSeries() {
+        episodePage?.let { page -> scope.launch { nav.seriesId = container.series.save(page) } }
+    }
+
     var streamsOpen by remember { mutableStateOf(false) }
     var tabsOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -264,6 +270,7 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
                 enabled = tab?.isStartPage == false, tint = if (bookmark != null) c.warning else c.text,
             )
             Spacer(Modifier.weight(1f))
+            if (episodePage != null) NovaButton("${episodePage.episodes.size} Folgen", ::openSeries, kind = ButtonKind.SECONDARY, modifier = Modifier.padding(end = Space.xs))
             DetectedPill(streams.size, { streamsOpen = true }, Modifier.padding(end = Space.xs))
         }
     }
@@ -273,7 +280,7 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
             StreamSheetContent(
                 streams = streams,
                 connectedDevice = connection.deviceNameOrNull.takeIf { connection.isConnected },
-                onPlay = { streamsOpen = false; container.playback.play(it.toMedia(), PlayMode.NOW) },
+                onPlay = { streamsOpen = false; browser.pauseMedia(); container.playback.play(it.toMedia(), PlayMode.NOW) },
                 onQueueNext = { container.playback.play(it.toMedia(), PlayMode.NEXT) },
                 onQueueLast = { container.playback.play(it.toMedia(), PlayMode.LAST) },
                 onSave = { saveTarget = it },

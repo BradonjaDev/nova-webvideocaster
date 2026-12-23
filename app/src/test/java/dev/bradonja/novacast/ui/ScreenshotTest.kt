@@ -35,6 +35,9 @@ import dev.bradonja.novacast.playback.QueueState
 import dev.bradonja.novacast.ui.components.DevicePickerContent
 import dev.bradonja.novacast.ui.components.MiniPlayer
 import dev.bradonja.novacast.ui.components.StreamSheetContent
+import dev.bradonja.novacast.data.db.EpisodeEntity
+import dev.bradonja.novacast.ui.library.EpisodeRow
+import dev.bradonja.novacast.ui.library.SeriesContent
 import dev.bradonja.novacast.ui.home.ContinueItem
 import dev.bradonja.novacast.ui.home.HomeActions
 import dev.bradonja.novacast.ui.home.HomeContent
@@ -108,6 +111,16 @@ class ScreenshotTest {
 
     @Test fun player_playing() = shot("player_playing") {
         PlayerContent(NowPlaying(media, Routing.DIRECT), playing, CastConnectionState.Connected(tv), queue, 10, NoPlayer)
+    }
+
+    @Test fun player_episode() = shot("player_episode") {
+        PlayerContent(NowPlaying(media, Routing.DIRECT), playing, CastConnectionState.Connected(tv), QueueState(entries = queue.entries.take(1), currentIndex = 0), 10, NoPlayer, hasEpisodes = true, nextEpisode = "S1 · F13 · Der lange Weg")
+    }
+
+    @Test fun series() = shot("series") {
+        val titles = listOf("Der Aufbruch", null, "Regen über der Stadt", "Ein sehr langer Folgentitel, der auf zwei Zeilen umbricht und trotzdem lesbar bleibt", "Wiedersehen", "Das Ende der Reise")
+        val rows = titles.mapIndexed { i, t -> EpisodeRow(EpisodeEntity(i + 1L, 1, 1, i + 1, t, "https://a.tld/${i + 1}"), if (i == 2) 0.4f else null, i < 2, i == 2) }
+        SeriesContent("Der lange Weg", null, listOf(0, 1, 2, 3), 1, rows, rows[2], false, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun player_error() = shot("player_error") {

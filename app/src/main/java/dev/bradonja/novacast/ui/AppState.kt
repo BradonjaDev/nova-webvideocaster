@@ -8,7 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import dev.bradonja.novacast.AppContainer
 
 enum class MainTab(val label: String) { HOME("Start"), BROWSER("Browser"), LIBRARY("Bibliothek") }
-enum class LibraryTab(val label: String) { PLAYLISTS("Playlists"), FAVORITES("Favoriten"), HISTORY("Verlauf"), LOCAL("Lokal") }
+enum class LibraryTab(val label: String) { SERIES("Serien"), PLAYLISTS("Playlists"), FAVORITES("Favoriten"), HISTORY("Verlauf"), LOCAL("Lokal") }
 
 /** Where the user is. Three tabs plus a few things that open on top of them. */
 @Stable
@@ -19,6 +19,7 @@ class NavState {
     var settingsOpen by mutableStateOf(false)
     var devicePickerOpen by mutableStateOf(false)
     var playlistId by mutableStateOf<Long?>(null)
+    var seriesId by mutableStateOf<Long?>(null)
 
     /** Closes the topmost overlay. Returns false when there was none. */
     fun back(): Boolean = when {
@@ -26,7 +27,14 @@ class NavState {
         playerOpen -> { playerOpen = false; true }
         settingsOpen -> { settingsOpen = false; true }
         playlistId != null -> { playlistId = null; true }
+        seriesId != null -> { seriesId = null; true }
         else -> false
+    }
+
+    /** Closes everything on top and shows the browser's current tab. */
+    fun showBrowser() {
+        playerOpen = false; settingsOpen = false; playlistId = null; seriesId = null
+        tab = MainTab.BROWSER
     }
 
     fun openInBrowser(container: AppContainer, url: String) {
@@ -34,6 +42,7 @@ class NavState {
         playerOpen = false
         settingsOpen = false
         playlistId = null
+        seriesId = null
         tab = MainTab.BROWSER
     }
 }

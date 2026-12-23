@@ -36,6 +36,9 @@ import dev.bradonja.novacast.detect.DomScan
 import dev.bradonja.novacast.detect.MediaUrlClassifier
 import dev.bradonja.novacast.detect.StreamCompatibilityAnalyzer
 import dev.bradonja.novacast.detect.VideoDetectionEngine
+import dev.bradonja.novacast.series.EpisodePage
+import dev.bradonja.novacast.series.EpisodeParser
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,6 +50,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.util.UUID
@@ -171,6 +175,7 @@ class WebBrowserManager(
         webViews.remove(id)?.let(::destroy)
         engine.onTabClosed(id)
         guards.remove(id)
+        _episodePages.value = _episodePages.value - id
         val remaining = list.filterNot { it.id == id }
         _tabs.value = remaining
         if (_activeTabId.value == id) _activeTabId.value = remaining.getOrNull(index.coerceAtMost(remaining.lastIndex))?.id
@@ -182,6 +187,7 @@ class WebBrowserManager(
         webViews.values.forEach(::destroy)
         webViews.clear()
         guards.clear()
+        _episodePages.value = emptyMap()
         _tabs.value.forEach { engine.onTabClosed(it.id) }
         _tabs.value = emptyList()
         _activeTabId.value = null
@@ -222,6 +228,7 @@ class WebBrowserManager(
         val id = _activeTabId.value ?: return
         webViews.remove(id)?.let(::destroy)
         engine.onPageStarted(id, null)
+        _episodePages.value = _episodePages.value - id
         update(id) { BrowserTab(id = id) }
         persist()
     }
@@ -275,17 +282,92 @@ class WebBrowserManager(
     }
 
     private fun updateScanning() {
-        val active = browserVisible && foreground
+        val active = (browserVisible || watchedTab != null) && foreground
         if (active == (scanJob != null)) return
         scanJob?.cancel()
         scanJob = if (!active) null else scope.launch {
             while (true) {
-                _activeTabId.value?.let { id ->
+                for (id in setOfNotNull(_activeTabId.value.takeIf { browserVisible }, watchedTab)) {
                     scan(id)
                     probe(id)
                 }
                 delay(SCAN_INTERVAL_MS)
             }
+        }
+    }
+
+    private val _episodePages = MutableStateFlow<Map<String, EpisodePage>>(emptyMap())
+
+    /** Per tab, the episode list its current page contains. */
+    val episodePages: StateFlow<Map<String, EpisodePage>> = _episodePages.asStateFlow()
+
+    private var watchedTab: String? = null
+
+    /** Keeps looking for videos in [tabId] even while the browser is not on screen. */
+    fun watch(tabId: String?) {
+        watchedTab = tabId
+        updateScanning()
+    }
+
+    /** Opens [url] in a new tab, loads it right away and watches it for videos. */
+    fun openWatched(url: String): String {
+        val id = newTab(url)
+        webViewFor(id)
+        watch(id)
+        return id
+    }
+
+    /** Drops the loaded page of a tab, and with it any sound; the tab stays and loads again when shown. */
+    fun unload(tabId: String) {
+        webViews.remove(tabId)?.let(::destroy)
+    }
+
+    /** Silences the page once its video moves to the TV. Players in frames of other sites are out of reach. */
+    fun pauseMedia() {
+        activeWebView()?.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){m.pause()})}catch(e){}})()", null)
+    }
+
+    /** Loads one page out of sight and returns the episodes it links to, or null. */
+    suspend fun readEpisodes(url: String): EpisodePage? {
+        if (!UrlUtils.isHttpUrl(url)) return null
+        val view = WebView(contextWrapper)
+        configure(view.settings)
+        view.settings.blockNetworkImage = true
+        val loaded = CompletableDeferred<Unit>()
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean =
+                request.isForMainFrame && !NavigationGuard.sameSite(url, request.url.toString())
+            override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? =
+                if (MediaUrlClassifier.isAdHost(request.url.toString())) WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) else null
+            override fun onPageFinished(v: WebView, finished: String) { loaded.complete(Unit) }
+            override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean { loaded.complete(Unit); return true }
+        }
+        return try {
+            view.loadUrl(url)
+            withTimeoutOrNull(READ_TIMEOUT_MS) { loaded.await() }
+            // Lists built by scripts need a moment longer than the page itself.
+            var page: EpisodePage? = null
+            repeat(4) { if (page == null) { delay(700); page = episodesIn(view) } }
+            page
+        } finally {
+            destroy(view)
+        }
+    }
+
+    private suspend fun episodesIn(view: WebView): EpisodePage? = withTimeoutOrNull(3000) {
+        val raw = CompletableDeferred<String?>()
+        view.evaluateJavascript(EpisodeParser.SCRIPT) { raw.complete(it) }
+        val json = raw.await()
+        withContext(Dispatchers.Default) { EpisodeParser.decode(json)?.let(EpisodeParser::parse) }
+    }
+
+    private fun scanEpisodes(tabId: String) {
+        val view = webViews[tabId] ?: return
+        scope.launch {
+            val page = episodesIn(view)
+            // The tab may have moved on while the page was being read.
+            val here = _tabs.value.firstOrNull { it.id == tabId }?.url?.let(EpisodeParser::normalize) ?: return@launch
+            _episodePages.value = if (page != null && page.pageUrl == here) _episodePages.value + (tabId to page) else if (page == null) _episodePages.value - tabId else return@launch
         }
     }
 
@@ -422,6 +504,9 @@ class WebBrowserManager(
                 bookmarks.recordVisit(url)
             }
             scan(tabId)
+            scanEpisodes(tabId)
+            // Once more for lists that scripts add after loading.
+            view.postDelayed({ if (_episodePages.value[tabId] == null) scanEpisodes(tabId) }, 2500)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -541,6 +626,7 @@ class WebBrowserManager(
 
     companion object {
         private const val SCAN_INTERVAL_MS = 2500L
+        private const val READ_TIMEOUT_MS = 15_000L
         private const val PERSIST_DEBOUNCE_MS = 800L
         private const val PROBE_TIMEOUT_MS = 9000L
         private const val PROBE_RETRY_MS = 20_000L

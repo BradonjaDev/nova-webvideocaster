@@ -31,6 +31,10 @@ Compose-UI ──► PlaybackCoordinator ──► MediaPlaybackController ─�
 
 Gespeichert wird immer auch die Seitenadresse. Ist ein Stream-Link abgelaufen, öffnet Weiterschauen die Seite.
 
+## Serien und Folgen
+
+`EpisodeParser` erkennt Folgen an den gewöhnlichen Links einer Seite und kennt keine einzelnen Anbieter. `SeriesRepository` speichert die Adressen der Folgenseiten, nicht die Videolinks, weil diese ablaufen. `EpisodeNavigator` öffnet eine Folgenseite in einem neuen Tab, wartet auf das erste geprüfte Video und übergibt es an den `PlaybackCoordinator`.
+
 ## Sicherheit
 
 - Webseiten bekommen keine JavaScript-Schnittstelle, keinen Datei-, Standort-, Kamera- oder Mikrofonzugriff und können keine anderen Apps öffnen.

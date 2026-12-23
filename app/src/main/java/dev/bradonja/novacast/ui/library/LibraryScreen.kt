@@ -101,6 +101,7 @@ fun LibraryScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
         }
         Spacer(Modifier.height(Space.xs))
         when (nav.libraryTab) {
+            LibraryTab.SERIES -> SeriesTab()
             LibraryTab.PLAYLISTS -> PlaylistsTab(showMessage)
             LibraryTab.FAVORITES -> FavoritesTab(showMessage)
             LibraryTab.HISTORY -> HistoryTab()
