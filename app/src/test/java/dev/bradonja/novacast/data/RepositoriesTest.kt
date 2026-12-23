@@ -198,6 +198,9 @@ class RepositoriesTest {
         assertEquals(3, recent.size); assertEquals("b.tld", recent[1].title); assertEquals("A geladen", recent[2].title)
         assertEquals("https://a.tld/", repo.mostVisited().first().first().url)
         assertEquals(2, repo.search("a.tld").first().size)
+        assertEquals(listOf("https://a.tld/", "https://b.tld/"), repo.recentPages().first().map { it.url })
+        repeat(5) { now += 60_000; repo.record("https://c.tld/$it", "C$it") }
+        assertEquals(listOf("https://c.tld/4", "https://c.tld/3", "https://c.tld/2"), repo.recentPages().first().map { it.url })
         repo.clear(); assertTrue(repo.observeRecent().first().isEmpty())
     }
 

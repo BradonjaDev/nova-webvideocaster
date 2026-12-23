@@ -10,7 +10,7 @@ python3 .claude/skills/replica-design/contrast.py replica/design/tokens.json
 
 ## Aufbau
 
-- **Start:** Weiterschauen, Favoriten, oft besucht, Playlists
+- **Start:** Weiterschauen, Favoriten, zuletzt besucht (3), Playlists
 - **Browser:** Adresse, Seite, Tabs, erkannte Videos
 - **Bibliothek:** Playlists, Favoriten, Verlauf, lokale Dateien
 - Darüber: Mini-Player auf jeder Seite, Player, Geräteauswahl, Einstellungen

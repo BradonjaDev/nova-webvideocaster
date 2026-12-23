@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -48,6 +52,8 @@ import java.io.ByteArrayInputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+data class BlockedNavigation(val url: String, val isPopup: Boolean)
+
 data class BrowserTab(
     val id: String,
     /** Empty for a new tab that shows the start page. */
@@ -59,8 +65,8 @@ data class BrowserTab(
     val canGoForward: Boolean = false,
     val isSecure: Boolean = false,
     val error: String? = null,
-    /** Windows the page tried to open. Nothing opens by itself; the user may open one deliberately. */
-    val blockedPopups: List<String> = emptyList(),
+    /** The last window or redirect that was stopped; the user may still open it deliberately. */
+    val blocked: BlockedNavigation? = null,
 ) {
     val isStartPage: Boolean get() = url.isBlank()
     val displayTitle: String get() = title.ifBlank { if (isStartPage) "Neuer Tab" else UrlUtils.displayHost(url) }
@@ -68,7 +74,6 @@ data class BrowserTab(
 
 sealed interface BrowserEvent {
     data class ExternalLinkBlocked(val url: String) : BrowserEvent
-    data class PopupBlocked(val count: Int) : BrowserEvent
 }
 
 /**
@@ -94,6 +99,8 @@ class WebBrowserManager(
     private val appContext = context.applicationContext
     private val contextWrapper = MutableContextWrapper(appContext)
     private val webViews = HashMap<String, WebView>()
+    private val guards = HashMap<String, NavigationGuard>()
+    private fun guardFor(tabId: String) = guards.getOrPut(tabId) { NavigationGuard() }
 
     private val _tabs = MutableStateFlow<List<BrowserTab>>(emptyList())
     val tabs: StateFlow<List<BrowserTab>> = _tabs.asStateFlow()
@@ -163,6 +170,7 @@ class WebBrowserManager(
         if (index < 0) return
         webViews.remove(id)?.let(::destroy)
         engine.onTabClosed(id)
+        guards.remove(id)
         val remaining = list.filterNot { it.id == id }
         _tabs.value = remaining
         if (_activeTabId.value == id) _activeTabId.value = remaining.getOrNull(index.coerceAtMost(remaining.lastIndex))?.id
@@ -173,6 +181,7 @@ class WebBrowserManager(
     fun closeAllTabs() {
         webViews.values.forEach(::destroy)
         webViews.clear()
+        guards.clear()
         _tabs.value.forEach { engine.onTabClosed(it.id) }
         _tabs.value = emptyList()
         _activeTabId.value = null
@@ -183,7 +192,8 @@ class WebBrowserManager(
     fun load(input: String, tabId: String? = _activeTabId.value) {
         val id = tabId ?: newTab()
         val url = UrlUtils.toNavigableUrl(input, settings.value.searchEngine.template) ?: return
-        update(id) { it.copy(url = url, error = null, isLoading = true, blockedPopups = emptyList()) }
+        update(id) { it.copy(url = url, error = null, isLoading = true, blocked = null) }
+        guardFor(id).onUserNavigation(url)
         webViews[id]?.loadUrl(url)
         persist()
     }
@@ -216,7 +226,14 @@ class WebBrowserManager(
         persist()
     }
 
-    fun dismissPopups(tabId: String) = update(tabId) { it.copy(blockedPopups = emptyList()) }
+    /** Opens what was blocked: a window in a new tab, a redirect right here. */
+    fun openBlocked(tabId: String) {
+        val blocked = _tabs.value.firstOrNull { it.id == tabId }?.blocked ?: return
+        dismissBlocked(tabId)
+        if (blocked.isPopup) newTab(blocked.url) else load(blocked.url, tabId)
+    }
+
+    fun dismissBlocked(tabId: String) = update(tabId) { it.copy(blocked = null) }
 
     fun exitFullscreen() {
         if (_fullscreenView.value == null) return
@@ -299,7 +316,10 @@ class WebBrowserManager(
     fun webViewFor(tabId: String): WebView? {
         val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return null
         if (tab.isStartPage) return null
-        return webViews.getOrPut(tabId) { create(tabId).also { it.loadUrl(tab.url) } }
+        return webViews.getOrPut(tabId) {
+            guardFor(tabId).onUserNavigation(tab.url)
+            create(tabId).also { it.loadUrl(tab.url) }
+        }
     }
 
     private fun activeWebView(): WebView? = _activeTabId.value?.let(webViews::get)
@@ -331,9 +351,23 @@ class WebBrowserManager(
         isFocusableInTouchMode = true
         webViewClient = Client(tabId)
         webChromeClient = Chrome(tabId)
+        rememberTappedLinks(tabId)
         setDownloadListener { url, _, _, mimeType, _ ->
             // Downloads are not offered; a media download is simply another stream candidate.
             if (UrlUtils.isHttpUrl(url)) engine.onResourceRequest(tabId, url, emptyMap(), mimeType)
+        }
+    }
+
+    /** Notes which link, if any, is under each tap, so the guard can tell real links from hijacked taps. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun WebView.rememberTappedLinks(tabId: String) {
+        val receiver = Handler(Looper.getMainLooper()) { message ->
+            guardFor(tabId).onTap(message.data.getString("url"), SystemClock.elapsedRealtime())
+            true
+        }
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_UP) requestFocusNodeHref(receiver.obtainMessage())
+            false
         }
     }
 
@@ -361,7 +395,12 @@ class WebBrowserManager(
     private inner class Client(private val tabId: String) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
-            if (UrlUtils.isHttpUrl(url)) return false
+            if (UrlUtils.isHttpUrl(url)) {
+                if (!request.isForMainFrame || !settings.value.blockRedirects) return false
+                if (guardFor(tabId).allows(view.url, url, request.isRedirect, SystemClock.elapsedRealtime())) return false
+                update(tabId) { it.copy(blocked = BlockedNavigation(url, isPopup = false), isLoading = false, progress = 100) }
+                return true
+            }
             // intent:, market:, tel:, custom app schemes … never leave the browser on a page's say-so.
             if (request.isForMainFrame && !url.startsWith("about:")) _events.tryEmit(BrowserEvent.ExternalLinkBlocked(url))
             return true
@@ -369,12 +408,13 @@ class WebBrowserManager(
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             engine.onPageStarted(tabId, url.takeIf(UrlUtils::isHttpUrl))
-            update(tabId) { it.copy(url = url, isLoading = true, progress = 5, error = null, isSecure = url.startsWith("https://"), blockedPopups = emptyList()) }
+            update(tabId) { it.copy(url = url, isLoading = true, progress = 5, error = null, isSecure = url.startsWith("https://"), blocked = null) }
         }
 
         override fun onPageFinished(view: WebView, url: String) {
             update(tabId) { it.copy(isLoading = false, progress = 100, canGoBack = view.canGoBack(), canGoForward = view.canGoForward(), title = view.title?.takeIf { t -> t != url } ?: it.title) }
             persist()
+            guardFor(tabId).onPageFinished()
             if (!UrlUtils.isHttpUrl(url)) return
             val title = view.title
             scope.launch(Dispatchers.IO) {
@@ -453,31 +493,36 @@ class WebBrowserManager(
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             val block = settings.value.blockPopups
-            if (block && !isUserGesture) {
-                update(tabId) { it.copy(blockedPopups = it.blockedPopups + "") }
-                _events.tryEmit(BrowserEvent.PopupBlocked(1))
-                return false
-            }
+            // Windows nobody tapped for are dropped without a word; a notice would only be another distraction.
+            if (block && !isUserGesture) return false
+            val opener = view.url
             // Capture where the new window wants to go without ever showing it.
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
             val probe = WebView(contextWrapper)
             probe.webViewClient = object : WebViewClient() {
+                private var handled = false
+
+                private fun handle(v: WebView, target: String) {
+                    if (handled || !UrlUtils.isHttpUrl(target)) return
+                    handled = true
+                    v.stopLoading()
+                    if (!block || NavigationGuard.sameSite(opener, target)) newTab(target)
+                    else update(tabId) { it.copy(blocked = BlockedNavigation(target, isPopup = true)) }
+                    v.post { destroy(v) }
+                }
+
                 override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
                     destroy(v)
                     return true
                 }
 
                 override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                    val target = request.url.toString()
-                    if (UrlUtils.isHttpUrl(target)) {
-                        if (block) {
-                            update(tabId) { it.copy(blockedPopups = (it.blockedPopups.filter(String::isNotEmpty) + target).distinct().takeLast(5)) }
-                            _events.tryEmit(BrowserEvent.PopupBlocked(1))
-                        } else newTab(target)
-                    }
-                    v.post { destroy(v) }
+                    handle(v, request.url.toString())
                     return true
                 }
+
+                // Some windows start loading without asking first; they must not run unseen either.
+                override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) = handle(v, url)
             }
             transport.webView = probe
             resultMsg.sendToTarget()

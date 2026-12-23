@@ -1,17 +1,17 @@
 # Status
 
-Version 0.1.0, 22.12.2026
+Version 0.2.0, 23.12.2026
 
 | Prüfstufe | Stand |
 |---|---|
 | Implementiert | Meilensteine 1 bis 5, Ausnahmen in der [Feature-Matrix](FEATURES.md) |
 | Build | Debug-APK und verkleinerter Release-Build (unsigniert) laufen durch |
-| Automatisch getestet | 128 Tests bestehen, Android-Lint ohne Fehler |
+| Automatisch getestet | 135 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
 | Echtes Netz | Beide Teststreams abgerufen und als direkt abspielbar eingestuft |
 | Erkennungsskript | In echtem Chromium geprüft, nicht in Android WebView |
 | Emulator | **Nicht getestet** (die Build-Umgebung unterstützt keinen) |
-| Echtes Android-Gerät | **Nicht getestet** |
-| Echtes Google TV | **Nicht getestet** |
+| Echtes Android-Gerät | Browser auf einem Samsung-Handy benutzt; Prüfliste noch offen |
+| Echtes Google TV | **Noch keine Rückmeldung** |
 | GitHub Actions | Erster Lauf erfolgreich: Tests, Lint und APK |
 
 Die App ist damit ein Testkandidat, kein fertiges Produkt.
@@ -37,6 +37,7 @@ Bei Fehlern im Player hilft der Text unter **Details anzeigen**.
 
 ## Bekannte Grenzen
 
+- Der Weiterleitungsschutz ist nur als Logik getestet, nicht auf einzelnen Webseiten. Werbung innerhalb einer Seite entfernt er nicht. Eine Anmeldung über eine fremde Seite braucht unter Umständen einen Tipp auf „Öffnen“.
 - Der Fernseher muss das Format beherrschen. HEVC und MKV können scheitern, umgewandelt wird nichts.
 - Die Erkennung findet nur, was der Player über das Netz lädt. Aus Einzelteilen zusammengesetzte Videos ohne Manifest lassen sich nicht übertragen.
 - Seiten, die für jeden Abruf eine Anmeldung per Cookie verlangen, funktionieren nicht, weil Cookies das Handy nie verlassen.

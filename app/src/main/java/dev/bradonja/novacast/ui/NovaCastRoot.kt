@@ -154,7 +154,6 @@ private fun Shell(onExit: () -> Unit) {
         container.browser.events.collect { event ->
             when (event) {
                 is BrowserEvent.ExternalLinkBlocked -> showMessage("Die Seite wollte eine andere App öffnen – blockiert.")
-                is BrowserEvent.PopupBlocked -> Unit
             }
         }
     }

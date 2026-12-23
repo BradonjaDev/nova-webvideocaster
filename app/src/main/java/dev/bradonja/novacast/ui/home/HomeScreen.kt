@@ -132,7 +132,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
     val connection by container.session.state.collectAsStateWithLifecycle()
     val history by remember { container.watchHistory.observeContinueWatching(12) }.collectAsStateWithLifecycle(null)
     val bookmarks by remember { container.bookmarks.observeAll() }.collectAsStateWithLifecycle(emptyList<BookmarkEntity>())
-    val visited by remember { container.browserHistory.mostVisited(6) }.collectAsStateWithLifecycle(emptyList<SiteVisits>())
+    val visited by remember { container.browserHistory.recentPages(12) }.collectAsStateWithLifecycle(emptyList<SiteVisits>())
     val playlists by remember { container.playlists.observePlaylists() }.collectAsStateWithLifecycle(emptyList<PlaylistWithCount>())
 
     val favoriteUrls = bookmarks.map { it.url }.toSet()
@@ -140,7 +140,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
         connection = connection,
         continueWatching = history.orEmpty().map { it.toContinueItem() },
         favorites = bookmarks.filter { it.pinned }.take(12).map { SiteItem(it.url, it.title, container.favicons.pathFor(it.url)) },
-        recentSites = visited.filter { it.url !in favoriteUrls }.take(5).map { SiteItem(it.url, it.title, container.favicons.pathFor(it.url)) },
+        recentSites = visited.filter { it.url !in favoriteUrls }.take(3).map { SiteItem(it.url, it.title, container.favicons.pathFor(it.url)) },
         playlists = playlists.take(8),
         loaded = history != null,
     )
@@ -228,7 +228,7 @@ fun HomeContent(state: HomeUiState, actions: HomeActions, contentPadding: Paddin
         }
 
         if (state.recentSites.isNotEmpty()) {
-            item(key = "recent-h") { SectionHeader("Oft besucht") }
+            item(key = "recent-h") { SectionHeader("Zuletzt besucht") }
             items(state.recentSites, key = { "r" + it.url }) { site ->
                 ListRow(
                     site.title, subtitle = UrlUtils.displayHost(site.url), onClick = { actions.openSite(site.url) },

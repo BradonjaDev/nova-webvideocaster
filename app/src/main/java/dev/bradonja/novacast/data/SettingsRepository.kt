@@ -33,6 +33,7 @@ data class Settings(
     val routingMode: RoutingMode = RoutingMode.AUTO,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val blockPopups: Boolean = true,
+    val blockRedirects: Boolean = true,
     val blockAdHosts: Boolean = true,
     val desktopSite: Boolean = false,
     val restoreTabs: Boolean = true,
@@ -56,6 +57,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             prefs[ROUTING] = next.routingMode.name
             prefs[THEME] = next.themeMode.name
             prefs[POPUPS] = next.blockPopups
+            prefs[REDIRECTS] = next.blockRedirects
             prefs[AD_HOSTS] = next.blockAdHosts
             prefs[DESKTOP] = next.desktopSite
             prefs[RESTORE] = next.restoreTabs
@@ -73,6 +75,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             routingMode = enumOr(p[ROUTING], d.routingMode),
             themeMode = enumOr(p[THEME], d.themeMode),
             blockPopups = p[POPUPS] ?: d.blockPopups,
+            blockRedirects = p[REDIRECTS] ?: d.blockRedirects,
             blockAdHosts = p[AD_HOSTS] ?: d.blockAdHosts,
             desktopSite = p[DESKTOP] ?: d.desktopSite,
             restoreTabs = p[RESTORE] ?: d.restoreTabs,
@@ -91,6 +94,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val ROUTING = stringPreferencesKey("routing_mode")
         val THEME = stringPreferencesKey("theme_mode")
         val POPUPS = booleanPreferencesKey("block_popups")
+        val REDIRECTS = booleanPreferencesKey("block_redirects")
         val AD_HOSTS = booleanPreferencesKey("block_ad_hosts")
         val DESKTOP = booleanPreferencesKey("desktop_site")
         val RESTORE = booleanPreferencesKey("restore_tabs")

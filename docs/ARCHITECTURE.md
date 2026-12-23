@@ -34,6 +34,7 @@ Gespeichert wird immer auch die Seitenadresse. Ist ein Stream-Link abgelaufen, �
 ## Sicherheit
 
 - Webseiten bekommen keine JavaScript-Schnittstelle, keinen Datei-, Standort-, Kamera- oder Mikrofonzugriff und können keine anderen Apps öffnen.
+- `NavigationGuard` lässt einen Tab nur dann auf eine fremde Seite wechseln, wenn der Nutzer sie geöffnet oder einen Link dorthin angetippt hat. Fremde neue Fenster öffnen nie von selbst.
 - Der lokale Server bindet nur an die WLAN-Adresse, verlangt ein zufälliges 128-Bit-Token, antwortet standardmäßig nur dem verbundenen Fernseher und endet mit der Übertragung. Adressen im Heimnetz leitet er nicht weiter.
 - Weitergereicht werden nur Range, Referer, Origin und User-Agent, niemals Cookies oder Authorization.
 - Klartext-HTTP ist erlaubt, weil die App ein Browser ist und der Fernseher das Handy über HTTP erreicht.

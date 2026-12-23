@@ -270,6 +270,9 @@ class BrowserHistoryRepository(private val db: NovaDatabase, private val clock: 
     fun search(query: String, limit: Int = 100): Flow<List<BrowserHistoryEntity>> = dao.search(query.trim(), limit)
     fun mostVisited(limit: Int = 8): Flow<List<SiteVisits>> = dao.mostVisited(limit)
 
+    /** Latest pages, each listed once. */
+    fun recentPages(limit: Int = 3): Flow<List<SiteVisits>> = dao.recentPages(limit)
+
     /** Reloads and redirects to the same URL within a short time count as one visit. */
     suspend fun record(url: String, title: String?) {
         if (!UrlUtils.isHttpUrl(url)) return

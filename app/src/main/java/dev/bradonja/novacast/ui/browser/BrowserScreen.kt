@@ -101,8 +101,11 @@ import dev.bradonja.novacast.ui.theme.Nova
 import dev.bradonja.novacast.ui.theme.Radius
 import dev.bradonja.novacast.ui.theme.Size
 import dev.bradonja.novacast.ui.theme.Space
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private const val BLOCKED_NOTICE_MS = 5000L
 
 @Composable
 fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) {
@@ -229,15 +232,19 @@ fun BrowserScreen(contentPadding: PaddingValues, showMessage: (String) -> Unit) 
                     )
                 }
             }
-            // Blocked pop-ups: reported, never opened on their own.
-            val popups = tab?.blockedPopups.orEmpty()
-            androidx.compose.animation.AnimatedVisibility(popups.isNotEmpty(), Modifier.align(Alignment.BottomCenter).padding(Space.sm), enter = fadeIn(), exit = fadeOut()) {
-                Row(Modifier.clip(Radius.pill).background(c.surfaceHigh).padding(start = Space.md), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (popups.size == 1) "1 Pop-up blockiert" else "${popups.size} Pop-ups blockiert", style = Nova.type.label, color = c.text)
-                    popups.lastOrNull { it.isNotEmpty() }?.let { target ->
-                        NovaButton("Öffnen", { browser.newTab(target); tab?.let { browser.dismissPopups(it.id) } }, kind = ButtonKind.GHOST)
+            // Blocked windows and redirects: a brief notice that leaves on its own.
+            val blocked = tab?.blocked
+            LaunchedEffect(tab?.id, blocked) {
+                if (tab != null && blocked != null) { delay(BLOCKED_NOTICE_MS); browser.dismissBlocked(tab.id) }
+            }
+            androidx.compose.animation.AnimatedVisibility(blocked != null, Modifier.align(Alignment.BottomCenter).padding(Space.sm), enter = fadeIn(), exit = fadeOut()) {
+                if (tab != null && blocked != null) Row(Modifier.clip(Radius.pill).background(c.surfaceHigh).padding(start = Space.md), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Text(if (blocked.isPopup) "Pop-up blockiert" else "Weiterleitung blockiert", style = Nova.type.label, color = c.text)
+                        Text(UrlUtils.displayHost(blocked.url), style = Nova.type.caption, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    NovaIconButton(Icons.Rounded.Close, "Hinweis schließen", { tab?.let { browser.dismissPopups(it.id) } }, tint = c.textMuted, iconSize = 18.dp)
+                    NovaButton("Öffnen", { browser.openBlocked(tab.id) }, kind = ButtonKind.GHOST)
+                    NovaIconButton(Icons.Rounded.Close, "Hinweis schließen", { browser.dismissBlocked(tab.id) }, tint = c.textMuted, iconSize = 18.dp)
                 }
             }
         }
@@ -324,7 +331,7 @@ private fun TabSheet(tabs: List<BrowserTab>, activeId: String?, onSelect: (Strin
 private fun StartPage(onOpen: (String) -> Unit) {
     val container = LocalContainer.current
     val bookmarks by remember { container.bookmarks.observeAll() }.collectAsStateWithLifecycle(emptyList<BookmarkEntity>())
-    val visited by remember { container.browserHistory.mostVisited(8) }.collectAsStateWithLifecycle(emptyList<SiteVisits>())
+    val visited by remember { container.browserHistory.recentPages(3) }.collectAsStateWithLifecycle(emptyList<SiteVisits>())
     if (bookmarks.isEmpty() && visited.isEmpty()) {
         EmptyState(Icons.Rounded.Search, "Wohin soll es gehen?", "Gib oben eine Adresse oder einen Suchbegriff ein. Seiten mit Stern erscheinen künftig hier.")
         return
@@ -335,7 +342,7 @@ private fun StartPage(onOpen: (String) -> Unit) {
             items(bookmarks.take(16), key = { "b" + it.id }) { b -> Tile(b.url, b.title, container.favicons.pathFor(b.url)) { onOpen(b.url) } }
         }
         if (visited.isNotEmpty()) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SectionHeader("Oft besucht") }
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SectionHeader("Zuletzt besucht") }
             items(visited, key = { "v" + it.url }) { v -> Tile(v.url, v.title, container.favicons.pathFor(v.url)) { onOpen(v.url) } }
         }
     }

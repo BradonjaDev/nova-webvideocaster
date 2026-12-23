@@ -100,6 +100,7 @@ fun SettingsScreen(showMessage: (String) -> Unit) {
             Group("Browser")
             Choice("Suchmaschine", settings.searchEngine.label) { picker = "search" }
             Toggle("Pop-ups blockieren", "Neue Fenster öffnen sich nie von selbst. Du kannst sie bei Bedarf gezielt öffnen.", settings.blockPopups) { v -> update { it.copy(blockPopups = v) } }
+            Toggle("Fremde Weiterleitungen blockieren", "Eine Seite darf dich nur dorthin schicken, wo du wirklich hingetippt hast.", settings.blockRedirects) { v -> update { it.copy(blockRedirects = v) } }
             Toggle("Bekannte Werbe-Server blockieren", "Kleine eingebaute Liste; kein vollständiger Werbeblocker.", settings.blockAdHosts) { v -> update { it.copy(blockAdHosts = v) } }
             Toggle("Desktop-Ansicht anfordern", null, settings.desktopSite) { v -> update { it.copy(desktopSite = v) } }
             Toggle("Tabs beim Start wiederherstellen", null, settings.restoreTabs) { v -> update { it.copy(restoreTabs = v) } }

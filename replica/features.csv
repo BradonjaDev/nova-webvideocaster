@@ -9,6 +9,7 @@ Integrierter Browser,Browser,must,yes,yes,Unit-Test (URL-Logik),"Adressleiste, S
 Mehrere Tabs,Browser,must,yes,yes,Robolectric-Test,"Öffnen, wechseln, schließen, wiederherstellen",mittel,hoch,Room,Tabs nach Neustart vorhanden
 Vollbildvideo in der Seite,Browser,should,yes,yes,nur Build,Video füllt den Bildschirm,gering,mittel,WebView,Vollbild und zurück
 Pop-ups blockieren,Browser,should,yes,yes,nur Build,Fenster nur auf Wunsch,mittel,hoch,WebView,Kein Fenster öffnet von selbst
+Fremde Weiterleitungen blockieren,Browser,must,no,yes,Unit-Test (Entscheidungslogik),Seitenwechsel nur nach echtem Link-Tipp,mittel,hoch,WebView,Skripte können den Tab nicht entführen
 Werbe-Server blockieren,Browser,should,yes,partial,Unit-Test; kein vollständiger Blocker,Kleine eingebaute Hostliste,mittel,hoch,WebView,Bekannte Hosts laden nicht
 Videoerkennung,Erkennung,must,yes,yes,Unit-Test + Chromium,Netzwerkbeobachtung und DOM-Analyse,hoch,hoch,Browser,MP4/HLS/DASH erscheinen in der Liste
 Duplikate und Rangfolge,Erkennung,should,no,yes,Unit-Test,"Laufendes Video oben, Varianten gebündelt",hoch,hoch,Manifest-Parser,HLS-Varianten sind keine eigenen Treffer

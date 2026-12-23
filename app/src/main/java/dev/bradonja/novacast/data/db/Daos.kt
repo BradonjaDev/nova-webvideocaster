@@ -90,6 +90,8 @@ interface BrowserHistoryDao {
     fun search(q: String, limit: Int): Flow<List<BrowserHistoryEntity>>
     @Query("SELECT url, MAX(title) AS title, COUNT(*) AS visits, MAX(visitedAt) AS lastVisit FROM browser_history GROUP BY url ORDER BY visits DESC, lastVisit DESC LIMIT :limit")
     fun mostVisited(limit: Int): Flow<List<SiteVisits>>
+    @Query("SELECT url, MAX(title) AS title, COUNT(*) AS visits, MAX(visitedAt) AS lastVisit FROM browser_history GROUP BY url ORDER BY lastVisit DESC LIMIT :limit")
+    fun recentPages(limit: Int): Flow<List<SiteVisits>>
     @Insert suspend fun insert(entry: BrowserHistoryEntity): Long
     @Update suspend fun update(entry: BrowserHistoryEntity)
     @Delete suspend fun delete(entry: BrowserHistoryEntity)

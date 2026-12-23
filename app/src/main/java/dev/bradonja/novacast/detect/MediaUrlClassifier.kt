@@ -40,7 +40,7 @@ object MediaUrlClassifier {
     private val AD_HOST_PARTS = listOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "imasdk.googleapis.com", "adservice.google.",
         "adnxs.com", "adsrvr.org", "moatads.com", "scorecardresearch.com", "taboola.com", "outbrain.com", "popads.net",
-        "propellerads.com", "exoclick.com", "exosrv.com", "juicyads.com", "adsterra.com", "trafficjunky.net", "magsrv.com",
+        "propellerads.com", "popcash.net", "adcash.com", "hilltopads.net", "clickadu.com", "onclickads.net", "monetag.com", "admaven.com", "exoclick.com", "exosrv.com", "juicyads.com", "adsterra.com", "trafficjunky.net", "magsrv.com",
         "amazon-adsystem.com", "criteo.com", "pubmatic.com", "rubiconproject.com", "openx.net", "springserve.com", "vidoomy.com",
     )
 

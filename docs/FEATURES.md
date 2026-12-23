@@ -1,6 +1,6 @@
 # Feature-Matrix
 
-Quelle: `replica/features.csv`. **Kein Eintrag wurde bisher auf einem echten Android-Gerät oder Google TV getestet.** „nur Build“ heißt: kompiliert, aber von keinem automatischen Test abgedeckt.
+Quelle: `replica/features.csv`. **Die Funktionen wurden noch nicht einzeln auf echter Hardware abgehakt.** „nur Build“ heißt: kompiliert, aber von keinem automatischen Test abgedeckt.
 
 | Funktion | Beschreibung | Komplexität | Nutzen | Priorität | Abhängigkeiten | Akzeptanzkriterium | Status | Nachweis |
 |---|---|---|---|---|---|---|---|---|
@@ -14,6 +14,7 @@ Quelle: `replica/features.csv`. **Kein Eintrag wurde bisher auf einem echten And
 | Mehrere Tabs | Öffnen, wechseln, schließen, wiederherstellen | mittel | hoch | Muss | Room | Tabs nach Neustart vorhanden | implementiert | Robolectric-Test |
 | Vollbildvideo in der Seite | Video füllt den Bildschirm | gering | mittel | Soll | WebView | Vollbild und zurück | implementiert | nur Build |
 | Pop-ups blockieren | Fenster nur auf Wunsch | mittel | hoch | Soll | WebView | Kein Fenster öffnet von selbst | implementiert | nur Build |
+| Fremde Weiterleitungen blockieren | Seitenwechsel nur nach echtem Link-Tipp | mittel | hoch | Muss | WebView | Skripte können den Tab nicht entführen | implementiert | Unit-Test (Entscheidungslogik) |
 | Werbe-Server blockieren | Kleine eingebaute Hostliste | mittel | hoch | Soll | WebView | Bekannte Hosts laden nicht | teilweise | Unit-Test; kein vollständiger Blocker |
 | Videoerkennung | Netzwerkbeobachtung und DOM-Analyse | hoch | hoch | Muss | Browser | MP4/HLS/DASH erscheinen in der Liste | implementiert | Unit-Test + Chromium |
 | Duplikate und Rangfolge | Laufendes Video oben, Varianten gebündelt | hoch | hoch | Soll | Manifest-Parser | HLS-Varianten sind keine eigenen Treffer | implementiert | Unit-Test |
