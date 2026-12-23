@@ -7,6 +7,9 @@ import java.net.URLEncoder
 object UrlUtils {
     private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
     private val HOST_LIKE = Regex("^([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(:\\d{1,5})?([/?#].*)?$")
+    private val IPV4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
+    private val SEPARATORS = Regex("[_+.-]+")
+    private val HEX_ID = Regex("^[0-9a-fA-F ]{12,}$")
     private val IPV4_LIKE = Regex("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d{1,5})?([/?#].*)?$")
     private val LOCALHOST_LIKE = Regex("^localhost(:\\d{1,5})?([/?#].*)?$", RegexOption.IGNORE_CASE)
 
@@ -92,10 +95,10 @@ object UrlUtils {
     /** A readable name from a URL's last path segment, e.g. `my-show_e05.mp4` -> `my show e05`. */
     fun fileTitle(url: String): String? {
         val raw = (parse(url)?.path ?: return null).substringAfterLast('/').substringBeforeLast('.')
-        val cleaned = raw.replace(Regex("[_+.-]+"), " ").trim()
+        val cleaned = raw.replace(SEPARATORS, " ").trim()
         // Reject opaque ids such as "index", "master" or hashes.
         if (cleaned.length < 3 || cleaned.lowercase() in GENERIC_NAMES) return null
-        if (Regex("^[0-9a-fA-F ]{12,}$").matches(cleaned)) return null
+        if (HEX_ID.matches(cleaned)) return null
         return cleaned
     }
 
@@ -105,7 +108,7 @@ object UrlUtils {
     fun isPrivateHost(host: String?): Boolean {
         val h = host?.lowercase()?.trim('[', ']') ?: return true
         if (h == "localhost" || h.endsWith(".local") || h.endsWith(".localhost") || h.endsWith(".internal")) return true
-        val v4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$").find(h)
+        val v4 = IPV4.find(h)
         if (v4 != null) {
             val (a, b) = v4.destructured.let { (x, y) -> (x.toIntOrNull() ?: 256) to (y.toIntOrNull() ?: 256) }
             return a == 10 || a == 127 || a == 0 || (a == 172 && b in 16..31) || (a == 192 && b == 168) ||

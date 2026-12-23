@@ -3,6 +3,7 @@ package dev.bradonja.novacast.detect
 import dev.bradonja.novacast.core.StreamType
 import dev.bradonja.novacast.core.SubtitleTrack
 import dev.bradonja.novacast.core.UrlUtils
+import java.util.concurrent.ConcurrentHashMap
 
 /** Minimal HTTP access the analyzer needs; faked in tests. Keys of [ProbeResponse.headers] are lower-case. */
 fun interface HttpProbe {
@@ -66,9 +67,23 @@ data class StreamAnalysis(
  * CORS for manifests. The first probe therefore imitates the receiver; only if that fails does a
  * second probe add the page's headers to find out whether relaying through the phone would help.
  */
-class StreamCompatibilityAnalyzer(private val probe: HttpProbe) {
+class StreamCompatibilityAnalyzer(private val clock: () -> Long = System::currentTimeMillis, private val probe: HttpProbe) {
+
+    private class Remembered(val at: Long, val analysis: StreamAnalysis)
+    private val recent = ConcurrentHashMap<String, Remembered>()
+
+    /** Reuses a good verdict from the last minute, so that playing a stream found just now starts sooner. */
+    suspend fun analyzeRecent(url: String, hintedType: StreamType, pageHeaders: Map<String, String> = emptyMap()): StreamAnalysis =
+        recent[url]?.takeIf { clock() - it.at < REUSE_MS }?.analysis ?: analyze(url, hintedType, pageHeaders)
 
     suspend fun analyze(url: String, hintedType: StreamType, pageHeaders: Map<String, String> = emptyMap()): StreamAnalysis {
+        val analysis = check(url, hintedType, pageHeaders)
+        if (recent.size > 60) recent.clear()
+        if (analysis.castable) recent[url] = Remembered(clock(), analysis) else recent.remove(url)
+        return analysis
+    }
+
+    private suspend fun check(url: String, hintedType: StreamType, pageHeaders: Map<String, String>): StreamAnalysis {
         val issues = LinkedHashSet<CompatIssue>()
         if (url.startsWith("http://", ignoreCase = true) && !UrlUtils.isPrivateHost(UrlUtils.parse(url)?.host)) {
             issues += CompatIssue.CLEARTEXT_HTTP
@@ -201,6 +216,7 @@ class StreamCompatibilityAnalyzer(private val probe: HttpProbe) {
     companion object {
         /** Origin the Default Media Receiver page is served from. */
         const val RECEIVER_ORIGIN = "https://www.gstatic.com"
+        private const val REUSE_MS = 60_000L
         const val MANIFEST_BYTES = 512 * 1024
 
         private val ALLOWED = setOf("referer", "origin", "user-agent")

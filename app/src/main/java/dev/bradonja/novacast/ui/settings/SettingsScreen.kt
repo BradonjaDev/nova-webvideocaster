@@ -93,6 +93,7 @@ fun SettingsScreen(showMessage: (String) -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Group("Wiedergabe")
             Choice("Übertragungsweg", settings.routingMode.label) { picker = "routing" }
+            Toggle("Zuletzt genutzten Fernseher sofort verbinden", "Beim Abspielen entfällt die Geräteauswahl, wenn er im WLAN gefunden wird.", settings.quickConnect) { v -> update { it.copy(quickConnect = v) } }
             Toggle("Automatisch fortsetzen", "Startet bekannte Videos an der zuletzt gemeldeten Stelle.", settings.autoResume) { v -> update { it.copy(autoResume = v) } }
             Choice("Sprungweite", "${settings.skipSeconds} Sekunden") { picker = "skip" }
             Toggle("Weiterleitung nur für den verbundenen Fernseher", "Der lokale Server des Handys antwortet ausschließlich dem verbundenen Gerät.", settings.restrictServerToTv) { v -> update { it.copy(restrictServerToTv = v) } }

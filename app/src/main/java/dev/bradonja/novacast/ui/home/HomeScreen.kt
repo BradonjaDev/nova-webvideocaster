@@ -53,10 +53,11 @@ import dev.bradonja.novacast.core.TimeFormat
 import dev.bradonja.novacast.core.UrlUtils
 import dev.bradonja.novacast.data.db.BookmarkEntity
 import dev.bradonja.novacast.data.db.PlaylistWithCount
-import dev.bradonja.novacast.data.db.SeriesWithCount
 import dev.bradonja.novacast.data.db.SiteVisits
 import dev.bradonja.novacast.data.db.WatchHistoryEntity
 import dev.bradonja.novacast.data.toMedia
+import dev.bradonja.novacast.series.SeriesTile
+import dev.bradonja.novacast.series.label
 import dev.bradonja.novacast.ui.LibraryTab
 import dev.bradonja.novacast.ui.LocalContainer
 import dev.bradonja.novacast.ui.LocalNav
@@ -95,7 +96,7 @@ data class HomeUiState(
     val recentSites: List<SiteItem> = emptyList(),
     val playlists: List<PlaylistWithCount> = emptyList(),
     val loaded: Boolean = true,
-    val series: List<SeriesWithCount> = emptyList(),
+    val series: List<SeriesTile> = emptyList(),
 )
 
 interface HomeActions {
@@ -112,6 +113,7 @@ interface HomeActions {
     fun showAllPlaylists()
     fun showHistory()
     fun openSeries(id: Long) = Unit
+    fun playNext(series: SeriesTile) = Unit
     fun showAllSeries() = Unit
 }
 
@@ -139,7 +141,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
     val visited by remember { container.browserHistory.recentPages(12) }.collectAsStateWithLifecycle(emptyList<SiteVisits>())
     val playlists by remember { container.playlists.observePlaylists() }.collectAsStateWithLifecycle(emptyList<PlaylistWithCount>())
 
-    val series by remember { container.series.observeAll() }.collectAsStateWithLifecycle(emptyList<SeriesWithCount>())
+    val series by remember { container.series.observeTiles() }.collectAsStateWithLifecycle(emptyList<SeriesTile>())
 
     val favoriteUrls = bookmarks.map { it.url }.toSet()
     val state = HomeUiState(
@@ -149,7 +151,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
         recentSites = visited.filter { it.url !in favoriteUrls }.take(3).map { SiteItem(it.url, it.title, container.favicons.pathFor(it.url)) },
         playlists = playlists.take(8),
         loaded = history != null,
-        series = series.take(10),
+        series = series,
     )
     val actions = remember(container, nav) {
         object : HomeActions {
@@ -168,6 +170,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
             override fun showAllFavorites() { nav.libraryTab = LibraryTab.FAVORITES; nav.tab = MainTab.LIBRARY }
             override fun showAllPlaylists() { nav.libraryTab = LibraryTab.PLAYLISTS; nav.tab = MainTab.LIBRARY }
             override fun openSeries(id: Long) { nav.seriesId = id }
+            override fun playNext(series: SeriesTile) { series.resume?.let { nav.playEpisode(container, it, series.title) } }
             override fun showAllSeries() { nav.libraryTab = LibraryTab.SERIES; nav.tab = MainTab.LIBRARY }
             override fun showHistory() { nav.libraryTab = LibraryTab.HISTORY; nav.tab = MainTab.LIBRARY }
         }
@@ -229,10 +232,14 @@ fun HomeContent(state: HomeUiState, actions: HomeActions, contentPadding: Paddin
                 LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     items(state.series, key = { it.id }) { s ->
                         Column(Modifier.width(116.dp).clickable(role = Role.Button) { actions.openSeries(s.id) }) {
-                            Artwork(s.artworkUrl, s.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f), shape = Radius.md)
+                            Artwork(s.artworkUrl, s.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f), shape = Radius.md) {
+                                s.resume?.let { next ->
+                                    NovaIconButton(Icons.Rounded.PlayArrow, "${s.title}, ${next.label()} abspielen", { actions.playNext(s) }, Modifier.align(Alignment.BottomEnd).padding(6.dp), tint = c.onAccent, background = c.accent, iconSize = 28.dp)
+                                }
+                            }
                             Spacer(Modifier.height(Space.xs))
                             Text(s.title, style = Nova.type.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${s.episodeCount} Folgen", style = Nova.type.caption, color = c.textMuted)
+                            Text(s.resume?.let { "Weiter: ${it.label()}" } ?: "Alles gesehen", style = Nova.type.caption, color = c.textMuted)
                         }
                     }
                 }

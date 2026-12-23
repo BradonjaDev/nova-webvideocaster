@@ -139,25 +139,6 @@ fun NovaButton(
 }
 
 @Composable
-fun NovaCard(
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    shape: Shape = Radius.lg,
-    color: Color = Nova.colors.surface,
-    contentPadding: PaddingValues = PaddingValues(Space.md),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(color)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(contentPadding),
-        content = content,
-    )
-}
-
-@Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Row(
         modifier = modifier.fillMaxWidth().padding(start = Space.page, end = Space.xs).heightIn(min = Size.touch),
@@ -423,8 +404,3 @@ fun InputDialog(
 /** Subtle top-to-bottom wash behind page headers. */
 @Composable
 fun headerWash(): Brush = Brush.verticalGradient(listOf(Nova.colors.accentContainer.copy(alpha = if (Nova.colors.isDark) 0.45f else 0.6f), Nova.colors.bg))
-
-/** Ripple-free click for decorative containers. */
-@Composable
-fun Modifier.quietClickable(onClick: () -> Unit): Modifier =
-    clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)

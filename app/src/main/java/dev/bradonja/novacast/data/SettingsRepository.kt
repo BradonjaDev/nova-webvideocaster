@@ -41,6 +41,9 @@ data class Settings(
     val restrictServerToTv: Boolean = true,
     val skipSeconds: Int = 10,
     val keepBrowserHistory: Boolean = true,
+    val quickConnect: Boolean = true,
+    /** Name of the TV used last; empty until the first connection. */
+    val lastDevice: String = "",
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
@@ -65,6 +68,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             prefs[RESTRICT] = next.restrictServerToTv
             prefs[SKIP] = next.skipSeconds.coerceIn(5, 60)
             prefs[HISTORY] = next.keepBrowserHistory
+            prefs[QUICK_CONNECT] = next.quickConnect
+            prefs[LAST_DEVICE] = next.lastDevice
         }
     }
 
@@ -83,6 +88,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             restrictServerToTv = p[RESTRICT] ?: d.restrictServerToTv,
             skipSeconds = p[SKIP] ?: d.skipSeconds,
             keepBrowserHistory = p[HISTORY] ?: d.keepBrowserHistory,
+            quickConnect = p[QUICK_CONNECT] ?: d.quickConnect,
+            lastDevice = p[LAST_DEVICE] ?: d.lastDevice,
         )
     }
 
@@ -101,6 +108,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val RESUME = booleanPreferencesKey("auto_resume")
         val RESTRICT = booleanPreferencesKey("restrict_server_to_tv")
         val SKIP = intPreferencesKey("skip_seconds")
+        val QUICK_CONNECT = booleanPreferencesKey("quick_connect")
+        val LAST_DEVICE = stringPreferencesKey("last_device")
         val HISTORY = booleanPreferencesKey("keep_browser_history")
     }
 }

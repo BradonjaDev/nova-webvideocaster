@@ -6,7 +6,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.bradonja.novacast.data.BookmarkRepository
+import dev.bradonja.novacast.data.db.EpisodeEntity
 import dev.bradonja.novacast.data.db.NovaDatabase
+import dev.bradonja.novacast.data.db.WatchHistoryEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -39,6 +41,15 @@ class SeriesRepositoryTest {
         assertEquals("https://a.tld/show/staffel-2", repo.seasonUrl(id, 2)); assertNull(repo.seasonUrl(id, 3)); assertNull(repo.seasonUrl(id, 1))
         repo.delete(id); assertNull(repo.context(url(1, 1))); assertTrue(repo.observeAll().first().isEmpty())
         db.close()
+    }
+
+    @Test fun `continue where it makes sense`() {
+        val eps = listOf(0 to 1, 1 to 1, 1 to 2, 2 to 1).mapIndexed { i, (s, n) -> EpisodeEntity(i + 1L, 1, s, n, null, url(s, n)) }
+        fun seen(e: Int, at: Long, done: Boolean) = eps[e].url to WatchHistoryEntity(historyKey = eps[e].url, title = "", mediaUrl = "", lastPlayedAt = at, completed = done)
+        assertEquals("specials are not the beginning", eps[1], resumeEpisode(eps, emptyMap()))
+        assertEquals(eps[1], resumeEpisode(eps, mapOf(seen(1, 5, false))))
+        assertEquals(eps[3], resumeEpisode(eps, mapOf(seen(1, 5, true), seen(2, 9, true))))
+        assertNull(resumeEpisode(eps, mapOf(seen(3, 9, true)))); assertNull(resumeEpisode(emptyList(), emptyMap()))
     }
 
     @Test fun `updating from version 1 keeps the user's data`() = runTest {

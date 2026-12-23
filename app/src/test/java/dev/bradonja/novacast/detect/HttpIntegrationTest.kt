@@ -20,7 +20,7 @@ import org.junit.Test
 /** The analyzer against a real HTTP server, through the real OkHttp probe. */
 class HttpIntegrationTest {
     private val web = MockWebServer()
-    private val analyzer = StreamCompatibilityAnalyzer(OkHttpProbe(OkHttpClient()))
+    private val analyzer = StreamCompatibilityAnalyzer(probe = OkHttpProbe(OkHttpClient()))
     private val manifest = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080\nhd.m3u8\n"
 
     @Before fun setUp() {

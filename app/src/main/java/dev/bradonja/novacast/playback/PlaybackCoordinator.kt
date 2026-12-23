@@ -160,7 +160,7 @@ class PlaybackCoordinator(
     fun dismissDiagnosis() { _nowPlaying.value = _nowPlaying.value.copy(diagnosis = null) }
     fun cancelPending() { _nowPlaying.value = _nowPlaying.value.copy(pending = null) }
 
-    fun retry() { queue.state.value.current?.let { start(it) } }
+    fun retry() { queue.state.value.current?.let { start(it, recheck = true) } }
     fun retryViaPhone() { queue.state.value.current?.let { start(it, forceRouting = Routing.PHONE_PROXY) } }
     fun reopenPage() {
         val page = (_nowPlaying.value.media ?: queue.state.value.current?.media)?.pageUrl ?: return
@@ -193,6 +193,7 @@ class PlaybackCoordinator(
         subtitles: List<SubtitleTrack>? = null,
         activeSubtitle: Int? = null,
         keepServer: Boolean = false,
+        recheck: Boolean = false,
     ) {
         val media = entry.media
         if (!session.state.value.isConnected) {
@@ -222,7 +223,9 @@ class PlaybackCoordinator(
                 ))
             } else {
                 analysis = withTimeoutOrNull(ANALYSIS_TIMEOUT_MS) {
-                    withContext(Dispatchers.IO) { runCatching { analyzer.analyze(media.url, media.type, media.requestHeaders) }.getOrNull() }
+                    withContext(Dispatchers.IO) { runCatching {
+                        if (recheck) analyzer.analyze(media.url, media.type, media.requestHeaders) else analyzer.analyzeRecent(media.url, media.type, media.requestHeaders)
+                    }.getOrNull() }
                 }
                 analysis?.let(CastDiagnostics::beforeCast)?.let { diagnosis ->
                     // A dead link from the history is expected: go back to the page for a fresh one.

@@ -678,8 +678,5 @@ class WebBrowserManager(
         private const val MAX_PARALLEL_PROBES = 3
         private const val MAX_PROBES_PER_PASS = 6
         const val DESKTOP_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-
-        /** Headers that may accompany a stream when it is relayed; mirrors the analyzer's whitelist. */
-        fun safeHeaders(headers: Map<String, String>): Map<String, String> = StreamCompatibilityAnalyzer.allowedPageHeaders(headers)
     }
 }

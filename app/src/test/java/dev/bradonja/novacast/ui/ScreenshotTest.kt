@@ -36,6 +36,7 @@ import dev.bradonja.novacast.ui.components.DevicePickerContent
 import dev.bradonja.novacast.ui.components.MiniPlayer
 import dev.bradonja.novacast.ui.components.StreamSheetContent
 import dev.bradonja.novacast.data.db.EpisodeEntity
+import dev.bradonja.novacast.series.SeriesTile
 import dev.bradonja.novacast.ui.library.EpisodeRow
 import dev.bradonja.novacast.ui.library.SeriesContent
 import dev.bradonja.novacast.ui.home.ContinueItem
@@ -86,6 +87,7 @@ class ScreenshotTest {
             PlaylistWithCount(2, "Samstagabend", "", 0, 0, null, null, 6, null),
             PlaylistWithCount(3, "Dokus", "", 0, 0, null, null, 1, null),
         ),
+        series = listOf("Der lange Weg", "Nordlicht", "Hafenviertel", "Zeitlos").mapIndexed { i, t -> SeriesTile(i.toLong(), t, null, EpisodeEntity(1, 1, 1, i + 4, null, "u").takeIf { i != 2 }) },
     )
 
     private object NoHome : HomeActions {

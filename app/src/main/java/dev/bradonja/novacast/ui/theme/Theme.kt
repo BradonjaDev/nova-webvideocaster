@@ -49,7 +49,6 @@ data class NovaColors(
 ) {
     /** Text and icons on [scrim]; the scrim is dark in both themes. */
     val onScrim: Color get() = Color(0xFFF3F3F8)
-    val accentGradient: Brush get() = Brush.linearGradient(listOf(accent, accentStrong))
     val artworkGradient: Brush get() = Brush.linearGradient(listOf(accentContainer, surfaceHigh))
 }
 

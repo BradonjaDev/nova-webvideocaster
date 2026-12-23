@@ -54,6 +54,7 @@ import dev.bradonja.novacast.data.db.WatchHistoryEntity
 import dev.bradonja.novacast.series.EpisodeParser
 import dev.bradonja.novacast.series.OpeningEpisode
 import dev.bradonja.novacast.series.label
+import dev.bradonja.novacast.series.resumeEpisode
 import dev.bradonja.novacast.ui.LocalContainer
 import dev.bradonja.novacast.ui.LocalNav
 import dev.bradonja.novacast.ui.components.Artwork
@@ -136,13 +137,7 @@ fun SeriesScreen(seriesId: Long, showMessage: (String) -> Unit) {
         val h = watched[e.url]
         EpisodeRow(e, TimeFormat.progress(h?.positionMs, h?.durationMs), h?.completed == true, current?.current?.id == e.id)
     }
-    // Continue after what was watched last: the same episode if unfinished, otherwise the one after it.
-    val last = rows.filter { watched[it.episode.url] != null }.maxByOrNull { watched[it.episode.url]!!.lastPlayedAt }
-    val resume = when {
-        last == null -> rows.firstOrNull { it.episode.season > 0 } ?: rows.firstOrNull()
-        !last.completed -> last
-        else -> rows.getOrNull(rows.indexOf(last) + 1)
-    }
+    val resume = remember(all, watched) { resumeEpisode(all, watched) }?.let { next -> rows.first { it.episode.id == next.id } }
     val season = chosen ?: resume?.episode?.season ?: rows.firstOrNull()?.episode?.season ?: 0
 
     fun load(target: Int) {

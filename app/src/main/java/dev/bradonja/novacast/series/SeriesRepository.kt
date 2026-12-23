@@ -6,17 +6,44 @@ import dev.bradonja.novacast.data.db.NovaDatabase
 import dev.bradonja.novacast.data.db.SeasonEntity
 import dev.bradonja.novacast.data.db.SeriesEntity
 import dev.bradonja.novacast.data.db.SeriesWithCount
+import dev.bradonja.novacast.data.db.WatchHistoryEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 
 /** Where an episode sits in its series. */
 data class EpisodeContext(val series: SeriesEntity, val current: EpisodeEntity, val next: EpisodeEntity?, val previous: EpisodeEntity?)
 
 fun EpisodeEntity.label(): String = if (season > 0) "S$season · F$number" else "Folge $number"
 
+/**
+ * Where to go on in a series: the episode watched last if it is unfinished, else the one after it,
+ * else the first regular episode. Null when everything has been watched. [history] is keyed by episode address.
+ */
+fun resumeEpisode(episodes: List<EpisodeEntity>, history: Map<String, WatchHistoryEntity>): EpisodeEntity? {
+    val last = episodes.filter { it.url in history }.maxByOrNull { history.getValue(it.url).lastPlayedAt }
+        ?: return episodes.firstOrNull { it.season > 0 } ?: episodes.firstOrNull()
+    return if (!history.getValue(last.url).completed) last else episodes.getOrNull(episodes.indexOf(last) + 1)
+}
+
+data class SeriesTile(val id: Long, val title: String, val artworkUrl: String?, val resume: EpisodeEntity?)
+
 class SeriesRepository(private val db: NovaDatabase, private val clock: () -> Long = System::currentTimeMillis) {
     private val dao = db.series()
 
     fun observeAll(): Flow<List<SeriesWithCount>> = dao.observeAll()
+    /** The latest series with the episode that comes next. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeTiles(limit: Int = 10): Flow<List<SeriesTile>> = combine(
+        dao.observeAll().map { it.take(limit) },
+        // The position is saved every few seconds; only what changes the answer may trigger new work.
+        db.watchHistory().observeRecent(500).distinctUntilChanged { a, b -> a.map { it.historyKey to it.completed } == b.map { it.historyKey to it.completed } },
+    ) { series, history -> series to history.associateBy { EpisodeParser.normalize(it.historyKey) } }
+        .mapLatest { (series, history) -> series.map { SeriesTile(it.id, it.title, it.artworkUrl, resumeEpisode(dao.episodes(it.id), history)) } }
+
     fun observe(id: Long): Flow<SeriesEntity?> = dao.observe(id)
     fun observeEpisodes(id: Long): Flow<List<EpisodeEntity>> = dao.observeEpisodes(id)
     fun observeSeasons(id: Long): Flow<List<SeasonEntity>> = dao.observeSeasons(id)

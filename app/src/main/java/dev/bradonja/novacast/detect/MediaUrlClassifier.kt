@@ -29,6 +29,7 @@ object MediaUrlClassifier {
         "mkv" to StreamType.UNKNOWN, "avi" to StreamType.UNKNOWN, "flv" to StreamType.UNKNOWN, "wmv" to StreamType.UNKNOWN,
     )
     private val CONTAINER_MIME = mapOf("mkv" to "video/x-matroska", "avi" to "video/x-msvideo", "flv" to "video/x-flv", "wmv" to "video/x-ms-wmv")
+    private val MPD_HINT = Regex("\\.mpd([?&#/]|$)")
     private val SEGMENT_EXT = setOf("ts", "m4s", "m4f", "cmfv", "cmfa", "aac", "key", "init", "m2ts")
     private val SUBTITLE_EXT = setOf("vtt", "srt")
     private val NOT_MEDIA_EXT = setOf(
@@ -58,7 +59,7 @@ object MediaUrlClassifier {
         // Manifests are often behind handlers such as /play?file=…/master.m3u8
         val lower = url.lowercase()
         if (".m3u8" in lower) return Classification(Kind.MEDIA, StreamType.HLS)
-        if (Regex("\\.mpd([?&#/]|$)").containsMatchIn(lower)) return Classification(Kind.MEDIA, StreamType.DASH)
+        if (MPD_HINT.containsMatchIn(lower)) return Classification(Kind.MEDIA, StreamType.DASH)
         return Classification(Kind.AMBIGUOUS)
     }
 

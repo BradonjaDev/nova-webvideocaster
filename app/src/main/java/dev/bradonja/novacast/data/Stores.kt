@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** Keeps the playback queue across app restarts as a small JSON file. */
 class QueueStore(private val file: File) {
@@ -35,8 +36,14 @@ class FaviconStore(context: Context) {
 
     fun fileFor(url: String?): File? = UrlUtils.host(url)?.let { File(dir, it.replace(Regex("[^a-z0-9.-]"), "_") + ".png") }
 
+    /** Known paths per host ("" = no icon), because lists ask for them while drawing. */
+    private val known = ConcurrentHashMap<String, String>()
+
     /** Path to the stored icon, or null when the site has not been visited yet. */
-    fun pathFor(url: String?): String? = fileFor(url)?.takeIf { it.exists() && it.length() > 0 }?.absolutePath
+    fun pathFor(url: String?): String? {
+        val host = UrlUtils.host(url) ?: return null
+        return known.getOrPut(host) { fileFor(url)?.takeIf { it.exists() && it.length() > 0 }?.absolutePath.orEmpty() }.ifEmpty { null }
+    }
 
     suspend fun save(url: String?, icon: Bitmap) = withContext(Dispatchers.IO) {
         val file = fileFor(url) ?: return@withContext
@@ -44,6 +51,7 @@ class FaviconStore(context: Context) {
         runCatching {
             val scaled = if (icon.width > MAX_PX) Bitmap.createScaledBitmap(icon, MAX_PX, MAX_PX, true) else icon
             file.outputStream().use { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            UrlUtils.host(url)?.let { known[it] = file.absolutePath }
         }
     }
 

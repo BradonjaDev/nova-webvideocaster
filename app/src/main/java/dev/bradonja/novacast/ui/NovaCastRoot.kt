@@ -87,6 +87,8 @@ import dev.bradonja.novacast.ui.theme.NovaTheme
 import dev.bradonja.novacast.ui.theme.Radius
 import dev.bradonja.novacast.ui.theme.Size
 import dev.bradonja.novacast.ui.theme.Space
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -125,18 +127,19 @@ private fun Shell(onExit: () -> Unit) {
     val connection by container.session.state.collectAsStateWithLifecycle()
     val devices by container.devices.devices.collectAsStateWithLifecycle()
     val now by container.playback.nowPlaying.collectAsStateWithLifecycle()
-    val playback by container.player.state.collectAsStateWithLifecycle()
-    val queue by container.queue.state.collectAsStateWithLifecycle()
+    // Only whether something plays, not where: the position changes every second and must not redraw the app.
+    val hasMedia by remember { container.player.state.map { it.hasMedia }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
 
-    val episode by container.episodes.current.collectAsStateWithLifecycle()
     val opening by container.episodes.opening.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { container.episodes.showPage.collect { nav.showBrowser() } }
     LaunchedEffect(Unit) { container.episodes.casting.collect { nav.playerOpen = true } }
 
-    fun showMessage(text: String) {
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
+    val showMessage: (String) -> Unit = remember {
+        { text ->
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
+            }
         }
     }
 
@@ -151,7 +154,7 @@ private fun Shell(onExit: () -> Unit) {
     LaunchedEffect(Unit) {
         container.playback.events.collect { event ->
             when (event) {
-                PlaybackUiEvent.PickDevice -> nav.devicePickerOpen = true
+                PlaybackUiEvent.PickDevice -> nav.askForDevice(container)
                 is PlaybackUiEvent.OpenPage -> if (!container.episodes.openPage(event.url)) nav.openInBrowser(container, event.url)
                 is PlaybackUiEvent.Message -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
@@ -175,6 +178,11 @@ private fun Shell(onExit: () -> Unit) {
             if (now.pending != null || now.preparing || opening != null) nav.devicePickerOpen = false
         }
     }
+    // A quick connection that failed must not leave the waiting video hanging: let the user choose.
+    LaunchedEffect(connection) {
+        val failed = (connection as? CastConnectionState.Disconnected)?.error != null
+        if (failed && (now.pending != null || opening != null)) nav.devicePickerOpen = true
+    }
     DisposableEffect(nav.devicePickerOpen) {
         container.devices.setActiveScan(nav.devicePickerOpen)
         onDispose { container.devices.setActiveScan(false) }
@@ -189,7 +197,7 @@ private fun Shell(onExit: () -> Unit) {
         }
     }
 
-    val showMini = now.media != null || playback.hasMedia
+    val showMini = now.media != null || hasMedia
     val bottomInset = Size.navBar + if (showMini) Size.miniPlayer + Space.xs else 0.dp
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -199,8 +207,8 @@ private fun Shell(onExit: () -> Unit) {
         Box(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding()) {
             when (nav.tab) {
                 MainTab.HOME -> HomeScreen(padding)
-                MainTab.BROWSER -> BrowserScreen(padding, ::showMessage)
-                MainTab.LIBRARY -> LibraryScreen(padding, ::showMessage)
+                MainTab.BROWSER -> BrowserScreen(padding, showMessage)
+                MainTab.LIBRARY -> LibraryScreen(padding, showMessage)
             }
         }
 
@@ -209,11 +217,7 @@ private fun Shell(onExit: () -> Unit) {
                 Snackbar(data, containerColor = c.surfaceHigh, contentColor = c.text, actionColor = c.accent, shape = Radius.md)
             }
             AnimatedVisibility(showMini, enter = slideInVertically(tween(Motion.BASE)) { it } + fadeIn(), exit = slideOutVertically(tween(Motion.FAST)) { it } + fadeOut()) {
-                MiniPlayer(
-                    now, playback, connection.deviceNameOrNull, queue.hasNext || episode?.next != null,
-                    onOpen = { nav.playerOpen = true }, onPlayPause = container.player::togglePlayPause, onNext = container.playback::next,
-                    modifier = Modifier.padding(bottom = Space.xs),
-                )
+                LiveMiniPlayer(connection.deviceNameOrNull, Modifier.padding(bottom = Space.xs)) { nav.playerOpen = true }
             }
             Row(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().height(Size.navBar), verticalAlignment = Alignment.CenterVertically) {
                 NavItem(MainTab.HOME, Icons.Rounded.Home, nav.tab == MainTab.HOME, Modifier.weight(1f)) { nav.tab = MainTab.HOME }
@@ -222,9 +226,9 @@ private fun Shell(onExit: () -> Unit) {
             }
         }
 
-        Overlay(nav.seriesId != null) { nav.seriesId?.let { SeriesScreen(it, ::showMessage) } }
-        Overlay(nav.playlistId != null) { nav.playlistId?.let { PlaylistDetailScreen(it, ::showMessage) } }
-        Overlay(nav.settingsOpen) { SettingsScreen(::showMessage) }
+        Overlay(nav.seriesId != null) { nav.seriesId?.let { SeriesScreen(it, showMessage) } }
+        Overlay(nav.playlistId != null) { nav.playlistId?.let { PlaylistDetailScreen(it, showMessage) } }
+        Overlay(nav.settingsOpen) { SettingsScreen(showMessage) }
         Overlay(nav.playerOpen) { PlayerScreen() }
         opening?.takeIf { it.needsTap || !nav.playerOpen }?.let { EpisodeBanner(it, container.episodes::cancel, Modifier.align(Alignment.TopCenter)) }
         FullscreenVideoOverlay()
@@ -242,6 +246,20 @@ private fun Shell(onExit: () -> Unit) {
             )
         }
     }
+}
+
+/** The one part of the shell that follows the playback position. */
+@Composable
+private fun LiveMiniPlayer(deviceName: String?, modifier: Modifier, onOpen: () -> Unit) {
+    val container = LocalContainer.current
+    val now by container.playback.nowPlaying.collectAsStateWithLifecycle()
+    val playback by container.player.state.collectAsStateWithLifecycle()
+    val queue by container.queue.state.collectAsStateWithLifecycle()
+    val episode by container.episodes.current.collectAsStateWithLifecycle()
+    MiniPlayer(
+        now, playback, deviceName, queue.hasNext || episode?.next != null,
+        onOpen = onOpen, onPlayPause = container.player::togglePlayPause, onNext = container.playback::next, modifier = modifier,
+    )
 }
 
 @Composable

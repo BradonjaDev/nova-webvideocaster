@@ -2,6 +2,7 @@ package dev.bradonja.novacast
 
 import android.content.Context
 import dev.bradonja.novacast.browser.WebBrowserManager
+import dev.bradonja.novacast.cast.CastConnectionState
 import dev.bradonja.novacast.cast.CastDeviceManager
 import dev.bradonja.novacast.cast.CastSessionController
 import dev.bradonja.novacast.cast.MediaPlaybackController
@@ -28,6 +29,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
@@ -51,7 +56,7 @@ class AppContainer(context: Context) {
 
     /** No cookie jar, no cache: this client only probes and relays streams. */
     private val httpClient = OkHttpClient.Builder().build()
-    val analyzer = StreamCompatibilityAnalyzer(OkHttpProbe(httpClient))
+    val analyzer = StreamCompatibilityAnalyzer(probe = OkHttpProbe(httpClient))
     val detection = VideoDetectionEngine()
 
     val devices = CastDeviceManager(appContext)
@@ -69,4 +74,11 @@ class AppContainer(context: Context) {
     val series = SeriesRepository(database)
     val seriesImport = SeriesImporter(scope, series, read = browser::readEpisodes)
     val episodes = EpisodeNavigator(scope, browser, detection, playback, series)
+
+    init {
+        scope.launch {
+            session.state.filterIsInstance<CastConnectionState.Connected>().map { it.deviceName }.distinctUntilChanged()
+                .collect { name -> settingsRepository.update { it.copy(lastDevice = name) } }
+        }
+    }
 }

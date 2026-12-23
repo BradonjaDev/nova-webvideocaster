@@ -15,6 +15,8 @@ object EpisodeInfoParser {
     private val SEASON_EPISODE = Regex("(?i)\\b(?:season|staffel)\\s*(\\d{1,2})\\D{1,12}?(?:episode|folge|ep\\.?)\\s*(\\d{1,4})\\b")
     private val X_FORMAT = Regex("\\b(\\d{1,2})x(\\d{1,3})\\b")
     private val EPISODE = Regex("(?i)\\b(?:episode|folge|ep\\.?|e|#)\\s*[-_ ]?(\\d{1,4})\\b")
+    private val SLUG_BREAK = Regex("[_+/]")
+    private val LEADING_VERB = Regex("(?i)^(watch|schau|anschauen)\\s+")
     private val SITE_SUFFIX = Regex("\\s+[|–—-]\\s+[^|–—-]{2,40}$")
     private val TRAILING_NOISE = Regex("(?i)[\\s\\-–—|:,]*(watch online|online|stream|ger ?sub|ger ?dub|eng ?sub|sub|dub|hd|anime)?[\\s\\-–—|:,]*$")
 
@@ -23,7 +25,7 @@ object EpisodeInfoParser {
         match(text)?.let { (range, season, episode) ->
             return EpisodeInfo(cleanSeries(text.substring(0, range.first)) ?: cleanSeries(text.substring(range.last + 1)), season, episode)
         }
-        val slug = url?.let { UrlUtils.parse(it)?.path }?.replace(Regex("[_+/]"), "-").orEmpty()
+        val slug = url?.let { UrlUtils.parse(it)?.path }?.replace(SLUG_BREAK, "-").orEmpty()
         match(slug.replace('-', ' '))?.let { (_, season, episode) ->
             return EpisodeInfo(cleanSeries(text), season, episode)
         }
@@ -43,7 +45,7 @@ object EpisodeInfoParser {
         if (s.isEmpty()) return null
         s = SITE_SUFFIX.replace(s, "")
         s = TRAILING_NOISE.replace(s, "").trim(' ', '-', '–', '—', '|', ':', ',')
-        s = s.replace(Regex("(?i)^(watch|schau|anschauen)\\s+"), "")
+        s = s.replace(LEADING_VERB, "")
         return s.takeIf { it.length >= 2 }
     }
 }

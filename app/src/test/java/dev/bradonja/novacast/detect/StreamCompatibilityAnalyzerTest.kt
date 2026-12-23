@@ -99,6 +99,16 @@ class StreamCompatibilityAnalyzerTest {
         assertTrue(CompatIssue.RISKY_CONTAINER in mkv.issues); assertTrue(CompatIssue.CLEARTEXT_HTTP in mkv.issues)
     }
 
+    @Test fun `a fresh good verdict is reused, bad and old ones are not`() = runTest {
+        var now = 0L; var status = 206
+        val a = StreamCompatibilityAnalyzer({ now }) { _, h, _ -> calls += h; ProbeResponse(status, mapOf("content-type" to "video/mp4")) }
+        a.analyze("https://cdn.x/a.mp4", StreamType.MP4); a.analyzeRecent("https://cdn.x/a.mp4", StreamType.MP4)
+        assertEquals(1, calls.size)
+        now = 61_000; a.analyzeRecent("https://cdn.x/a.mp4", StreamType.MP4); assertEquals(2, calls.size)
+        status = 403; assertFalse(a.analyze("https://cdn.x/a.mp4", StreamType.MP4).castable)
+        a.analyzeRecent("https://cdn.x/a.mp4", StreamType.MP4); assertEquals(4, calls.size)
+    }
+
     @Test fun `header whitelist`() {
         val kept = StreamCompatibilityAnalyzer.allowedPageHeaders(mapOf("referer" to "r", "Origin" to "o", "User-Agent" to "u", "Cookie" to "c", "Authorization" to "a", "X-Token" to "t", "Accept" to "*/*"))
         assertEquals(setOf("referer", "Origin", "User-Agent"), kept.keys)

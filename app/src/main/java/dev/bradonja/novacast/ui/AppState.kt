@@ -36,7 +36,15 @@ class NavState {
     fun playEpisode(container: AppContainer, episode: EpisodeEntity, seriesTitle: String) {
         container.episodes.open(episode, seriesTitle)
         playerOpen = true
-        if (!container.session.state.value.isConnected) devicePickerOpen = true
+        if (!container.session.state.value.isConnected) askForDevice(container)
+    }
+
+    /** Goes straight to the TV used last time if it is around; otherwise shows the choice. */
+    fun askForDevice(container: AppContainer) {
+        if (container.session.state.value.isBusy) return
+        val last = container.settings.value.takeIf { it.quickConnect }?.lastDevice
+        val device = container.devices.devices.value.filter { it.name == last }.singleOrNull()
+        if (device != null) container.session.connect(device) else devicePickerOpen = true
     }
 
     /** Closes everything on top and shows the browser's current tab. */

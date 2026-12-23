@@ -401,5 +401,3 @@ fun DetectedPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier)
         Text(if (active) "$count ${if (count == 1) "Video" else "Videos"}" else "Videos", style = Nova.type.label, color = if (active) c.onAccent else c.textFaint)
     }
 }
-
-internal fun hostLabel(url: String?): String = UrlUtils.displayHost(url)
