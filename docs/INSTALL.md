@@ -4,13 +4,13 @@ Voraussetzung: Android 8.0 oder neuer mit Google Play-Diensten. Handy und Fernse
 
 ## APK auf dem Samsung-Handy installieren
 
-1. `app-debug.apk` auf das Handy übertragen und in **Eigene Dateien** antippen.
+1. `app-optimized.apk` auf das Handy übertragen und in **Eigene Dateien** antippen.
 2. Wenn Android nachfragt: **Einstellungen** öffnen, **Dieser Quelle vertrauen** einschalten, zurückgehen.
 3. **Installieren** antippen.
 
 Lehnt Samsung die Installation ab, ist meist der **automatische Blocker** aktiv: *Einstellungen → Sicherheit und Datenschutz → Automatischer Blocker*. Danach wieder einschalten.
 
-Mit USB-Debugging geht es auch per `adb install -r app-debug.apk`.
+Mit USB-Debugging geht es auch per `adb install -r app-optimized.apk`.
 
 Meldet ein späteres Update einen Signaturkonflikt, wurde es auf einem anderen Rechner gebaut. Dann in NovaCast unter *Einstellungen → Sicherung exportieren* die Daten sichern, die alte Version deinstallieren und die neue installieren.
 

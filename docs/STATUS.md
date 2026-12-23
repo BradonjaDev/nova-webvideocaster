@@ -1,15 +1,15 @@
 # Status
 
-Version 0.5.0, 23.12.2026
+Version 0.6.0, 23.12.2026
 
 | Prüfstufe | Stand |
 |---|---|
 | Implementiert | Meilensteine 1 bis 5, Ausnahmen in der [Feature-Matrix](FEATURES.md) |
-| Build | Debug-APK und verkleinerter Release-Build (unsigniert) laufen durch |
-| Automatisch getestet | 152 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
+| Build | Debug-APK und optimiertes APK (3 MB) laufen durch |
+| Automatisch getestet | 154 Tests, davon eine optionale Netzprüfung, Android-Lint ohne Fehler |
 | Echtes Netz | Beide Teststreams abgerufen und als direkt abspielbar eingestuft |
 | Erkennungsskript | In echtem Chromium geprüft, nicht in Android WebView |
-| Emulator | **Nicht getestet** (die Build-Umgebung unterstützt keinen) |
+| Emulator | Android 14, bei jedem Push: Start, Webseite öffnen, Folgenliste erkennen, ganze Serie speichern, Neustart ohne Datenverlust, Folge im Hintergrund starten |
 | Echtes Android-Gerät | Browser auf einem Samsung-Handy benutzt; Prüfliste noch offen |
 | Echtes Google TV | **Noch keine Rückmeldung** |
 | GitHub Actions | Erster Lauf erfolgreich: Tests, Lint und APK |

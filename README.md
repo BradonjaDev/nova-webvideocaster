@@ -2,7 +2,7 @@
 
 Android-App, die Videos aus dem eingebauten Browser, aus Playlists oder vom Handy auf Google TV und Chromecast abspielt. Ohne Konto, Werbung und Tracking.
 
-> **Stand 0.5.0:** gebaut und automatisiert getestet. Der Test mit Google TV steht noch aus. Einzelheiten in [docs/STATUS.md](docs/STATUS.md).
+> **Stand 0.6.0:** gebaut und automatisiert getestet. Der Test mit Google TV steht noch aus. Einzelheiten in [docs/STATUS.md](docs/STATUS.md).
 
 ## So funktioniert es
 
@@ -17,7 +17,8 @@ Der Fernseher lädt den Stream möglichst selbst. Nur wenn der Server das nicht 
 Benötigt JDK 17 oder neuer und das Android SDK (Plattform 37).
 
 ```bash
-./gradlew :app:assembleDebug        # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleOptimized    # Fürs Handy: app/build/outputs/apk/optimized/app-optimized.apk
+./gradlew :app:assembleDebug        # Zum Entwickeln
 ./gradlew :app:testDebugUnitTest    # Tests
 ./gradlew :app:recordRoborazziDebug # Tests und Screenshots (app/build/outputs/roborazzi)
 ./gradlew :app:lintDebug
